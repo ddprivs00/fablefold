@@ -1,0 +1,2432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fablefold — a quiet place for late chapters</title>
+<!--
+  FABLEFOLD — single-file social reading & writing app.
+  Local-first: everything persists in localStorage under the ff_ prefix via the Cloud adapter.
+  Optional Supabase sync + schema SQL are documented next to Cloud.connect().
+
+  Offline PWA (honest boundary): a single-file build cannot ship a separate sw.js.
+  To make it fully installable/offline, save the snippet below as sw.js beside this file
+  and add the registration code marked ★ at the bottom of this script:
+
+  // sw.js
+  const C='ff-v1';
+  self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['./'])));self.skipWaiting()});
+  self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))))});
+  self.addEventListener('fetch',e=>{e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request).then(res=>{const cp=res.clone();caches.open(C).then(c=>c.put(e.request,cp));return res}).catch(()=>caches.match('./'))))});
+-->
+<link rel="manifest" href='data:application/manifest+json,{"name":"Fablefold","short_name":"Fablefold","display":"standalone","background_color":"%2314201A","theme_color":"%2314201A","start_url":"."}'>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..900;1,9..144,300..900&family=Instrument+Sans:ital,wght@0,400..700;1,400..700&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js" defer></script>
+<style>
+/* ============ Midnight Reading Room — design system ============ */
+:root{
+  --paper:#F5EFE1; --paper2:#EFE6D3; --card:#FBF6EA;
+  --ink:#211B12; --ink2:#5C5344; --ink3:#8A7E6A;
+  --night:#14201A; --night2:#0E1813;
+  --green:#1E4B38; --green2:#2A6A50;
+  --rust:#B0472A; --rust2:#C95836;
+  --gold:#C9A86A; --gold2:#A8894F;
+  --line:#DCD2BC; --line2:#C9BDA3;
+  --danger:#9E3B22;
+  --shadow:0 12px 34px rgba(16,22,18,.28);
+  --r:14px;
+  --serif:'Fraunces',Georgia,'Times New Roman',serif;
+  --sans:'Instrument Sans',system-ui,-apple-system,sans-serif;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  font-family:var(--sans); color:var(--ink);
+  background:radial-gradient(1200px 700px at 20% -10%,#1B2C23 0%,var(--night) 45%,var(--night2) 100%) fixed;
+  min-height:100vh; -webkit-font-smoothing:antialiased;
+}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.05;z-index:0;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='.6'/%3E%3C/svg%3E");}
+img{max-width:100%;height:auto}
+a{color:inherit;text-decoration:none}
+button{font-family:var(--sans);cursor:pointer;border:none;background:none;color:inherit}
+input,textarea,select{font-family:var(--sans);font-size:.95rem;color:var(--ink);background:var(--card);border:1px solid var(--line2);border-radius:10px;padding:.55rem .7rem;outline:none;width:100%}
+input:focus,textarea:focus,select:focus{border-color:var(--gold2);box-shadow:0 0 0 3px rgba(201,168,106,.18)}
+textarea{resize:vertical;line-height:1.6}
+::selection{background:rgba(201,168,106,.4)}
+h1,h2,h3,h4{font-family:var(--serif);font-weight:600;line-height:1.15;letter-spacing:-.01em}
+svg.lucide{width:18px;height:18px;stroke-width:1.8;flex:none}
+.wrap{max-width:1120px;margin:0 auto;padding:0 clamp(14px,3vw,28px);position:relative;z-index:1}
+.muted{color:var(--ink3)}.small{font-size:.82rem}
+/* ============ top bar ============ */
+#topbar{position:sticky;top:0;z-index:60;background:rgba(14,24,19,.86);backdrop-filter:blur(10px);border-bottom:1px solid rgba(201,168,106,.18)}
+#topbar .wrap{display:flex;align-items:center;gap:clamp(8px,2vw,22px);height:60px}
+.logo{display:flex;align-items:center;gap:9px;font-family:var(--serif);font-style:italic;font-weight:600;font-size:1.3rem;color:var(--paper)}
+.logo svg{color:var(--gold)}
+#nav{display:flex;gap:4px;flex:1;min-width:0;overflow-x:auto;scrollbar-width:none}
+#nav::-webkit-scrollbar{display:none}
+#nav a{display:flex;align-items:center;gap:6px;padding:.45rem .7rem;border-radius:10px;color:#C9C0AC;font-size:.9rem;white-space:nowrap}
+#nav a:hover{color:var(--paper);background:rgba(255,255,255,.06)}
+#nav a.on{color:var(--gold);background:rgba(201,168,106,.12)}
+#nav a svg{width:16px;height:16px}
+.tright{display:flex;align-items:center;gap:8px}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:.34rem .66rem;border-radius:999px;font-size:.8rem;border:1px solid rgba(201,168,106,.35);color:var(--gold);background:rgba(201,168,106,.08);white-space:nowrap}
+.chip.plain{color:#C9C0AC;border-color:rgba(255,255,255,.14);background:rgba(255,255,255,.04)}
+.ibtn{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:10px;color:#C9C0AC;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04)}
+.ibtn:hover{color:var(--gold);border-color:rgba(201,168,106,.4)}
+.ibtn.on{color:var(--gold);border-color:var(--gold);background:rgba(201,168,106,.15)}
+/* ============ buttons ============ */
+.btn{display:inline-flex;align-items:center;gap:8px;padding:.6rem 1.05rem;border-radius:11px;font-size:.9rem;font-weight:600;border:1px solid transparent;transition:.15s;white-space:nowrap}
+.btn.solid{background:var(--gold);color:#241B0D}
+.btn.solid:hover{background:#D8B878}
+.btn.green{background:var(--green);color:var(--paper)}
+.btn.green:hover{background:var(--green2)}
+.btn.rust{background:var(--rust);color:#FBF3EA}
+.btn.rust:hover{background:var(--rust2)}
+.btn.ghost{border-color:var(--line2);color:var(--ink);background:transparent}
+.btn.ghost:hover{border-color:var(--ink);background:rgba(33,27,18,.05)}
+.btn.ghost.dark{border-color:rgba(255,255,255,.2);color:#D8D0BE}
+.btn.ghost.dark:hover{color:var(--gold);border-color:var(--gold)}
+.btn.warn{background:rgba(158,59,34,.1);border-color:rgba(158,59,34,.4);color:var(--danger)}
+.btn.sm{padding:.4rem .7rem;font-size:.82rem;border-radius:9px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn.armed{background:var(--danger)!important;color:#fff!important;border-color:var(--danger)!important}
+/* ============ page shells ============ */
+main#app{padding:clamp(18px,3.5vw,40px) 0 90px}
+.pagehead{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:clamp(16px,3vw,30px)}
+.pagehead h1{color:var(--paper);font-size:clamp(1.7rem,4.5vw,2.6rem)}
+.pagehead .kicker{color:var(--gold);font-size:.8rem;letter-spacing:.22em;text-transform:uppercase;font-family:var(--sans);font-weight:600;margin-bottom:.5rem}
+.pagehead p{color:#B7AE99;max-width:56ch;margin-top:.5rem}
+.sheet{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow)}
+.pad{padding:clamp(16px,2.5vw,26px)}
+.grid{display:grid;gap:clamp(14px,2vw,22px)}
+.g3{grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
+.g2{grid-template-columns:repeat(auto-fill,minmax(330px,1fr))}
+@media(max-width:640px){.g2,.g3{grid-template-columns:1fr 1fr}.g2{grid-template-columns:1fr}}
+</style>
+<style>
+/* ============ home ============ */
+.hero{position:relative;border:1px solid rgba(201,168,106,.25);border-radius:20px;overflow:hidden;background:linear-gradient(135deg,#1B2C23 0%,#14201A 60%,#101812 100%);padding:clamp(26px,5vw,58px) clamp(20px,4vw,50px);margin-bottom:clamp(20px,4vw,38px);box-shadow:var(--shadow)}
+.hero h1{color:var(--paper);font-size:clamp(2rem,6vw,3.6rem);font-style:italic;font-weight:500;max-width:20ch}
+.hero h1 em{color:var(--gold);font-style:italic}
+.hero p{color:#B7AE99;margin:14px 0 24px;max-width:52ch;font-size:clamp(.92rem,1.6vw,1.02rem);line-height:1.65}
+.hero .lamp{position:absolute;right:-40px;top:-40px;width:min(340px,40vw);opacity:.5;pointer-events:none}
+.railh{display:flex;align-items:center;gap:10px;margin:clamp(20px,3.5vw,34px) 0 14px;color:var(--paper)}
+.railh h2{font-size:clamp(1.15rem,2.4vw,1.5rem)}
+.railh svg{color:var(--gold)}
+.railh a{margin-left:auto;color:var(--gold);font-size:.85rem}
+.railh a:hover{text-decoration:underline}
+/* ============ covers & cards ============ */
+.cov{position:relative;border-radius:12px;overflow:hidden;aspect-ratio:2/3;box-shadow:0 8px 24px rgba(10,14,11,.45);border:1px solid rgba(201,168,106,.25);background:#1B2C23}
+.cov svg,.cov img{width:100%;height:100%;display:block;object-fit:cover}
+.scard{display:flex;flex-direction:column;gap:10px}
+.scard .cov{transition:.18s}
+.scard:hover .cov{transform:translateY(-3px);box-shadow:0 14px 30px rgba(10,14,11,.55)}
+.scard h3{color:var(--paper);font-size:1.02rem;line-height:1.25}
+.scard .meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:#A79E8B;font-size:.78rem}
+.gtag{display:inline-block;padding:.14rem .5rem;border-radius:999px;font-size:.68rem;font-weight:600;letter-spacing:.04em;background:rgba(201,168,106,.14);color:var(--gold);border:1px solid rgba(201,168,106,.3)}
+.fbadge{display:inline-flex;align-items:center;gap:4px;padding:.14rem .5rem;border-radius:999px;font-size:.68rem;font-weight:600;background:rgba(42,106,80,.25);color:#9CCBB2;border:1px solid rgba(42,106,80,.5)}
+.progress{height:5px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden}
+.progress b{display:block;height:100%;background:linear-gradient(90deg,var(--gold),var(--gold2))}
+/* browse */
+.filters{display:flex;flex-direction:column;gap:10px;margin-bottom:20px}
+.pills{display:flex;gap:8px;flex-wrap:wrap}
+.pill{padding:.4rem .85rem;border-radius:999px;font-size:.82rem;border:1px solid rgba(255,255,255,.16);color:#C9C0AC;background:rgba(255,255,255,.04)}
+.pill.on{background:var(--gold);color:#241B0D;border-color:var(--gold);font-weight:600}
+.tagrow{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.tagb{padding:.25rem .6rem;border-radius:999px;font-size:.75rem;border:1px solid rgba(255,255,255,.14);color:#B7AE99}
+.tagb.on{border-color:var(--gold);color:var(--gold)}
+.tagb .x{margin-left:5px;color:var(--rust)}
+.bsort{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.bsort select{width:auto}
+.mutewrap{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:.5rem .8rem;border:1px dashed rgba(176,71,42,.5);border-radius:12px;background:rgba(176,71,42,.07)}
+.mutewrap .tagb{border-color:rgba(176,71,42,.5);color:#D89A82}
+/* ============ story page ============ */
+.storyhero{display:grid;grid-template-columns:minmax(180px,240px) 1fr;gap:clamp(18px,3vw,34px);align-items:start}
+@media(max-width:640px){.storyhero{grid-template-columns:1fr}}
+.storyhero .cov{max-width:300px;margin:0 auto}
+.stitle{color:var(--paper);font-size:clamp(1.6rem,4.5vw,2.5rem);font-style:italic}
+.sauthor{color:var(--gold);margin:.4rem 0 1rem;font-size:.95rem}
+.sblurb{color:#C4BBA6;line-height:1.7;font-size:.95rem}
+.statsrow{display:flex;gap:clamp(12px,2.5vw,26px);flex-wrap:wrap;margin:1.1rem 0}
+.stat b{display:block;font-family:var(--serif);font-size:1.3rem;color:var(--paper)}
+.stat span{font-size:.75rem;color:#A79E8B;letter-spacing:.06em;text-transform:uppercase}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:1rem}
+.warncard{display:flex;gap:10px;align-items:flex-start;padding:.75rem 1rem;border-radius:12px;background:rgba(176,71,42,.12);border:1px solid rgba(176,71,42,.45);color:#E4B49E;font-size:.85rem;margin-top:1rem;line-height:1.5}
+.warncard svg{color:var(--rust2);margin-top:2px}
+.chaplist{margin-top:clamp(22px,4vw,36px)}
+.chaprow{display:flex;align-items:center;gap:12px;padding:.9rem 1rem;border-bottom:1px solid var(--line);background:var(--card)}
+.chaprow:first-child{border-radius:var(--r) var(--r) 0 0}
+.chaprow:last-child{border-bottom:none;border-radius:0 0 var(--r) var(--r)}
+.chaprow .num{font-family:var(--serif);font-style:italic;color:var(--gold2);width:2.2rem;text-align:center;flex:none}
+.chaprow .t{flex:1;min-width:0;color:var(--ink);font-weight:600;font-size:.95rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chaprow:hover{background:var(--paper2)}
+.chaprow.dim{opacity:.55}
+.chaprow .st{font-size:.68rem;padding:.16rem .5rem;border-radius:99px;font-weight:700;letter-spacing:.04em;flex:none}
+.st.pub{background:rgba(42,106,80,.15);color:var(--green)}
+.st.draft{background:rgba(176,71,42,.12);color:var(--rust)}
+.st.scheduled{background:rgba(201,168,106,.2);color:var(--gold2)}
+/* ============ reader ============ */
+#rbar{position:sticky;top:60px;z-index:50;background:rgba(14,24,19,.92);backdrop-filter:blur(10px);border-bottom:1px solid rgba(201,168,106,.2)}
+#rbar .in{max-width:1120px;margin:0 auto;padding:0 clamp(10px,2vw,24px);display:flex;align-items:center;gap:8px;height:52px}
+#rbar .rt{flex:1;min-width:0;text-align:center}
+#rbar .rt b{display:block;color:var(--paper);font-family:var(--serif);font-size:.92rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#rbar .rt span{font-size:.7rem;color:#A79E8B}
+#rbar .ibtn{width:34px;height:34px}
+#rtime{color:var(--gold);font-size:.78rem;white-space:nowrap}
+#rprog{height:3px;background:rgba(255,255,255,.1)}
+#rprog b{display:block;height:100%;width:0;background:var(--gold)}
+#articlewrap{position:relative}
+article.read{background:var(--paper);max-width:760px;margin:clamp(16px,3vw,34px) auto;border-radius:18px;box-shadow:var(--shadow);padding:clamp(24px,5vw,64px) clamp(20px,5vw,72px);border:1px solid var(--line)}
+article.read[data-theme=sepia]{background:#E9DCC3;border-color:#D6C4A0}
+article.read[data-theme=night]{background:#161F1B;border-color:#2A3A32;color:#D8D0BE}
+article.read[data-theme=night] p{color:#CFC7B2}
+article.read h1{font-size:clamp(1.5rem,3.5vw,2.1rem);font-style:italic;margin-bottom:.4rem}
+article.read .chapnum{color:var(--gold2);font-size:.8rem;letter-spacing:.2em;text-transform:uppercase;font-weight:700;font-family:var(--sans)}
+article.read .rmeta{display:flex;gap:14px;align-items:center;color:var(--ink3);font-size:.82rem;margin:0 0 1.6rem;padding-bottom:1.2rem;border-bottom:1px solid var(--line)}
+article.read[data-theme=night] .rmeta{color:#7d8a80;border-color:#2A3A32}
+.para{position:relative;display:flex;align-items:flex-start;gap:0}
+.para p{flex:1;min-width:0;font-size:var(--fs,19px);line-height:var(--lh,1.85);margin:0 0 1.15em;font-family:var(--rfont,var(--serif));transition:background .3s}
+article.read[data-theme=night] .para p{color:inherit}
+.para .pgut{flex:none;width:34px;margin-left:-34px;opacity:0;display:flex;align-items:center;gap:4px;justify-content:flex-end;transition:.15s;padding-top:6px}
+.para:hover .pgut{opacity:1}
+.para[data-theme-night] .pgut{color:#7d8a80}
+.pgut button{display:flex;align-items:center;gap:3px;font-size:.72rem;color:var(--ink3);padding:3px 6px;border-radius:8px}
+.pgut button:hover{background:rgba(201,168,106,.25);color:var(--ink)}
+.pgut .pc{font-weight:700}
+article.read .brk{text-align:center;color:var(--gold2);margin:1.6em 0;letter-spacing:.5em}
+.sen.sen-on{background:rgba(201,168,106,.35);border-radius:4px;box-shadow:0 0 0 3px rgba(201,168,106,.35)}
+.cx{border-bottom:2px dotted var(--gold2);cursor:help;position:relative}
+.cx:hover{background:rgba(201,168,106,.2)}
+#cxtip{position:fixed;z-index:90;max-width:300px;background:var(--night);color:var(--paper);border:1px solid var(--gold);border-radius:12px;padding:.8rem 1rem;font-size:.84rem;line-height:1.55;box-shadow:var(--shadow);display:none}
+#cxtip b{color:var(--gold);font-family:var(--serif)}
+#cxtip .kind{font-size:.68rem;letter-spacing:.1em;text-transform:uppercase;color:#A79E8B;display:block;margin-bottom:.3rem}
+/* reader panels */
+.rpanel{position:fixed;top:118px;right:clamp(8px,2vw,22px);width:min(340px,calc(100vw - 16px));max-height:min(560px,calc(100vh - 140px));overflow:auto;z-index:70;background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:1.1rem}
+.rpanel h3{font-size:1rem;margin-bottom:.8rem;display:flex;align-items:center;gap:8px}
+.rpanel h3 svg{color:var(--gold2)}
+.rpanel label{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:.84rem;padding:.45rem 0;border-bottom:1px dashed var(--line)}
+.rpanel label:last-of-type{border-bottom:none}
+.rpanel input[type=range]{width:110px;accent-color:var(--gold2)}
+.rpanel input[type=number]{width:72px;text-align:center}
+.seg{display:flex;gap:4px;flex-wrap:wrap}
+.seg button{padding:.3rem .6rem;border-radius:8px;font-size:.78rem;border:1px solid var(--line2);color:var(--ink2)}
+.seg button.on{background:var(--green);color:var(--paper);border-color:var(--green)}
+.tocrow{display:flex;align-items:center;gap:8px;padding:.5rem .4rem;border-radius:9px;font-size:.86rem;color:var(--ink)}
+.tocrow:hover{background:var(--paper2)}
+.tocrow.cur{background:rgba(201,168,106,.22)}
+.tocrow .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tocrow svg{width:15px;height:15px;color:var(--green)}
+.ambcard{display:flex;align-items:center;gap:10px;padding:.6rem .7rem;border:1px solid var(--line);border-radius:12px;margin-bottom:.5rem;font-size:.86rem;background:var(--paper)}
+.ambcard:hover{border-color:var(--gold2)}
+.ambcard.on{border-color:var(--green);background:rgba(42,106,80,.1)}
+.ambcard svg{color:var(--green2)}
+.ambcard .st{margin-left:auto;font-size:.7rem;color:var(--ink3);font-weight:700}
+.ambcard.on .st{color:var(--green)}
+/* ruler */
+#rulerband{position:fixed;left:0;right:0;height:3.4em;z-index:40;pointer-events:none;display:none;border-top:1px solid rgba(201,168,106,.6);border-bottom:1px solid rgba(201,168,106,.6);box-shadow:0 0 0 100vmax rgba(10,14,11,.22)}
+</style>
+<style>
+/* paragraph comment drawer */
+#pcd{position:fixed;top:0;right:0;bottom:0;width:min(380px,100vw);z-index:80;background:var(--card);border-left:1px solid var(--line2);box-shadow:-14px 0 40px rgba(10,14,11,.35);transform:translateX(105%);transition:.22s;display:flex;flex-direction:column}
+#pcd.open{transform:none}
+#pcd .hd{display:flex;align-items:center;gap:10px;padding:1rem 1.1rem;border-bottom:1px solid var(--line)}
+#pcd .hd b{font-family:var(--serif);font-size:1rem}
+#pcd .bd{flex:1;overflow:auto;padding:1rem 1.1rem}
+#pcd .ft{padding:.9rem 1.1rem;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
+.cmt{padding:.7rem .8rem;border-radius:12px;background:var(--paper2);margin-bottom:.6rem;font-size:.86rem;line-height:1.55}
+.cmt .who{display:flex;align-items:center;gap:8px;margin-bottom:.3rem;font-weight:700;font-size:.8rem}
+.cmt .av{width:22px;height:22px;border-radius:50%;background:var(--green);color:var(--paper);display:inline-flex;align-items:center;justify-content:center;font-size:.62rem;font-weight:800}
+.cmt .tm{color:var(--ink3);font-weight:400;font-size:.72rem}
+.cmt .lk{margin-left:auto;display:flex;align-items:center;gap:3px;color:var(--ink3);font-size:.74rem}
+.cmt .lk:hover{color:var(--rust)}
+.cmt .re{margin-top:.5rem;padding-left:.7rem;border-left:2px solid var(--line2)}
+.spoil{display:inline-block;background:var(--ink);color:var(--ink);border-radius:6px;padding:.1em .45em;cursor:pointer;user-select:none;filter:blur(0)}
+.spoil.rev{background:rgba(176,71,42,.12);color:var(--ink);cursor:auto}
+/* end matter */
+.endmatter{max-width:760px;margin:0 auto clamp(20px,4vw,44px);display:flex;flex-direction:column;gap:18px}
+.pcard{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:clamp(16px,2.5vw,24px)}
+.pcard h3{display:flex;align-items:center;gap:8px;font-size:1.05rem;margin-bottom:1rem}
+.pcard h3 svg{color:var(--gold2)}
+.popt{display:flex;align-items:center;gap:10px;padding:.55rem .75rem;border:1px solid var(--line);border-radius:11px;margin-bottom:.5rem;position:relative;overflow:hidden;font-size:.9rem;width:100%;text-align:left;background:var(--paper)}
+.popt:hover{border-color:var(--gold2)}
+.popt .bar{position:absolute;left:0;top:0;bottom:0;background:rgba(42,106,80,.16);z-index:0;transition:width .4s}
+.popt.mine{border-color:var(--green)}
+.popt.mine .pct{color:var(--green)}
+.popt span{position:relative;z-index:1;flex:1}
+.popt .pct{position:relative;z-index:1;font-size:.78rem;font-weight:700;color:var(--ink3);white-space:nowrap}
+.popt .tick{position:relative;z-index:1;color:var(--green)}
+.ptotal{font-size:.78rem;color:var(--ink3);margin-top:.4rem}
+.disc{display:flex;flex-direction:column;gap:.7rem}
+.reply{display:flex;gap:8px;margin-top:.7rem;align-items:flex-start}
+.reply textarea{min-height:52px}
+.nextchap{display:flex;align-items:center;gap:14px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:1.1rem 1.3rem;box-shadow:var(--shadow)}
+.nextchap .arr{width:42px;height:42px;border-radius:50%;background:var(--green);color:var(--paper);display:flex;align-items:center;justify-content:center;flex:none}
+/* ============ library / badges / shelf ============ */
+.librow{display:flex;gap:14px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:.8rem 1rem}
+.librow .cov{width:52px;flex:none;box-shadow:none;border-radius:8px}
+.librow .t{flex:1;min-width:0}
+.librow .t b{display:block;color:var(--ink);font-size:.92rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.librow .pr{width:min(200px,30vw)}
+.shelfgrid{display:grid;grid-template-rows:repeat(7,10px);grid-auto-flow:column;grid-auto-columns:10px;gap:3px;overflow-x:auto;padding:6px 2px}
+.cell{border-radius:2px;background:rgba(255,255,255,.08)}
+.cell.l1{background:rgba(201,168,106,.35)}.cell.l2{background:rgba(201,168,106,.6)}.cell.l3{background:var(--gold)}.cell.l4{background:var(--gold2)}
+.badges{display:flex;gap:12px;flex-wrap:wrap}
+.bdg{display:flex;align-items:center;gap:10px;padding:.6rem .9rem;border-radius:14px;border:1px solid var(--line);background:var(--card);font-size:.82rem;min-width:200px;flex:1}
+.bdg svg{color:var(--gold2)}
+.bdg.locked{opacity:.45;filter:grayscale(1)}
+.bdg b{display:block;font-family:var(--serif);font-size:.9rem}
+.statcards{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:1.2rem}
+.statcards .stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:.9rem 1.2rem;min-width:130px;flex:1}
+.statcards .stat b{font-size:1.5rem;color:var(--ink)}
+.statcards .stat span{color:var(--ink3)}
+/* ============ studio ============ */
+.studiobar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:18px}
+.myrow{display:flex;gap:14px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:1rem;cursor:pointer}
+.myrow:hover{border-color:var(--gold2)}
+.myrow .cov{width:56px;flex:none;box-shadow:none;border-radius:8px}
+.myrow .t{flex:1;min-width:0}
+.myrow .t b{display:block;font-family:var(--serif);font-size:1.05rem;color:var(--ink)}
+.dragh{cursor:grab;color:var(--ink3);display:flex;align-items:center}
+.myrow.dragover,.chaprow.dragover{outline:2px dashed var(--gold2);outline-offset:-2px}
+.fgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:640px){.fgrid{grid-template-columns:1fr}}
+.field label{display:block;font-size:.78rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--ink3);margin-bottom:.35rem}
+.field.wide{grid-column:1/-1}
+.coverbox{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}
+.coverbox .cov{width:120px;flex:none}
+.motifgrid{display:flex;gap:6px;flex-wrap:wrap}
+.motifgrid button{width:44px;height:64px;border-radius:8px;border:2px solid var(--line2);overflow:hidden;padding:0}
+.motifgrid button.on{border-color:var(--gold)}
+.motifgrid svg{width:100%;height:100%}
+.chapeditrow{display:flex;align-items:center;gap:10px;padding:.7rem .8rem;border-bottom:1px solid var(--line);font-size:.9rem}
+.chapeditrow .t{flex:1;min-width:0;font-weight:600}
+.edbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:.7rem .9rem;border-bottom:1px solid var(--line);background:var(--paper2);border-radius:var(--r) var(--r) 0 0}
+.edbar .spacer{flex:1}
+.counts{display:flex;gap:14px;font-size:.8rem;color:var(--ink3)}
+.counts b{color:var(--ink)}
+/* zen mode */
+body.zen>*:not(#zenwrap):not(#toasts){display:none!important}
+#zenwrap{position:fixed;inset:0;z-index:200;background:radial-gradient(900px 600px at 50% 0%,#1B2C23,var(--night2)) ;display:flex;align-items:center;justify-content:center;padding:clamp(14px,4vw,60px)}
+#zbody{width:min(720px,100%);height:min(78vh,100%);background:var(--paper);border-radius:18px;border:1px solid var(--line);box-shadow:var(--shadow);padding:clamp(24px,5vw,56px);font-family:var(--serif);font-size:19px;line-height:1.9;color:var(--ink);resize:none}
+#zenhud{position:fixed;right:26px;bottom:22px;z-index:210;display:flex;align-items:center;gap:8px;background:rgba(14,24,19,.85);border:1px solid rgba(201,168,106,.4);color:var(--gold);padding:.55rem .95rem;border-radius:999px;font-size:.8rem;backdrop-filter:blur(8px);box-shadow:var(--shadow)}
+#zenhud svg{width:15px;height:15px}
+/* sprint */
+#sphud{position:fixed;top:70px;left:50%;transform:translateX(-50%);z-index:210;background:var(--night);border:1px solid var(--gold);border-radius:16px;padding:.9rem 1.2rem;color:var(--paper);min-width:min(320px,90vw);box-shadow:var(--shadow)}
+#sphud .t{font-family:var(--serif);font-size:1.4rem;color:var(--gold);text-align:center}
+#sphud .row{display:flex;justify-content:space-between;font-size:.8rem;color:#C9C0AC;margin-top:.4rem}
+#sphud .progress{margin-top:.5rem;background:rgba(255,255,255,.12)}
+.sprintgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+/* history / diff */
+.histrow{display:flex;align-items:center;gap:10px;padding:.6rem .7rem;border-radius:10px;font-size:.84rem;border:1px solid var(--line);margin-bottom:.5rem;background:var(--paper)}
+.histrow:hover{border-color:var(--gold2)}
+.histrow .tm{flex:1}
+#diffbox{font-family:var(--sans);font-size:.9rem;line-height:1.8;background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:1rem;max-height:320px;overflow:auto;margin-top:.8rem}
+#diffbox ins{background:rgba(42,106,80,.25);color:var(--green);text-decoration:none;padding:0 2px;border-radius:3px}
+#diffbox del{background:rgba(176,71,42,.18);color:var(--danger);padding:0 2px;border-radius:3px}
+/* quote card modal */
+#qc-canvas{width:min(320px,100%);height:auto;border-radius:12px;box-shadow:var(--shadow);border:1px solid var(--line2)}
+.qthemes{display:flex;gap:6px;flex-wrap:wrap}
+/* modals */
+#modalveil{position:fixed;inset:0;z-index:150;background:rgba(10,16,12,.6);backdrop-filter:blur(4px);display:none;align-items:center;justify-content:center;padding:16px}
+#modalveil.open{display:flex}
+.modal{background:var(--card);border-radius:18px;border:1px solid var(--line);box-shadow:var(--shadow);width:min(680px,100%);max-height:calc(100vh - 60px);overflow:auto;padding:clamp(18px,3vw,28px)}
+.modal h2{font-size:1.3rem;margin-bottom:1rem;display:flex;align-items:center;gap:10px}
+.modal h2 svg{color:var(--gold2)}
+.modal .close{margin-left:auto}
+/* toasts */
+#toasts{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:300;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none}
+.toast{display:flex;align-items:center;gap:9px;background:var(--night);color:var(--paper);border:1px solid var(--gold);padding:.6rem 1rem;border-radius:12px;font-size:.86rem;box-shadow:var(--shadow);animation:tin .25s;max-width:min(480px,92vw)}
+.toast.warn{border-color:var(--rust)}
+.toast.good{border-color:var(--green2)}
+.toast svg{color:var(--gold)}
+.toast.warn svg{color:var(--rust2)}
+.toast.good svg{color:#8FCBA8}
+@keyframes tin{from{opacity:0;transform:translateY(-8px)}to{opacity:1}}
+/* responsive */
+@media(max-width:640px){
+  #topbar .wrap{height:56px}
+  #nav a span{display:none}
+  #nav a{padding:.45rem .55rem}
+  .rpanel{top:110px;right:8px;left:8px;width:auto}
+  #rbar .rt span{display:none}
+  .para .pgut{opacity:.75;margin-left:0;width:auto;padding-right:2px}
+}
+@media print{
+  body>*{display:none!important}
+  #printbook{display:block!important;color:#000;background:#fff}
+  #printbook .pbc{page-break-after:always;padding:2cm 1cm}
+  #printbook h1{font-family:var(--serif);margin-bottom:1rem}
+  #printbook p{line-height:1.8;margin-bottom:1em;font-size:12pt}
+}
+#printbook{display:none}
+</style>
+</head>
+<body>
+<header id="topbar"><div class="wrap">
+  <a class="logo" href="#/"><i data-lucide="feather"></i>Fablefold</a>
+  <nav id="nav">
+    <a href="#/" data-n="home"><i data-lucide="moon-star"></i><span>Home</span></a>
+    <a href="#/browse" data-n="browse"><i data-lucide="compass"></i><span>Browse</span></a>
+    <a href="#/library" data-n="library"><i data-lucide="library"></i><span>Library</span></a>
+    <a href="#/studio" data-n="studio"><i data-lucide="pen-line"></i><span>Studio</span></a>
+  </nav>
+  <div class="tright" id="tright"></div>
+</div></header>
+<main id="app" class="wrap"></main>
+<div id="cxtip"></div>
+<div id="rulerband"></div>
+<div id="printbook"></div>
+<div id="toasts"></div>
+<div id="modalveil"><div class="modal" id="modalbox"></div></div>
+<aside id="pcd" aria-label="Paragraph comments">
+  <div class="hd"><i data-lucide="message-circle"></i><b id="pcd-title">Paragraph comments</b>
+    <button class="ibtn close" onclick="PCD.close()" style="margin-left:auto"><i data-lucide="x"></i></button></div>
+  <div class="bd" id="pcd-list"></div>
+  <div class="ft">
+    <label class="small muted" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="pcd-sp" style="width:auto">Contains a spoiler — hide behind the black bar</label>
+    <textarea id="pcd-new" placeholder="Leave a marginal note…"></textarea>
+    <button class="btn green sm" onclick="PCD.post()"><i data-lucide="send"></i>Post note</button>
+  </div>
+</aside>
+<script>
+/* ================= core utilities ================= */
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4);
+const ago=ts=>{const d=(Date.now()-ts)/1e3;if(d<60)return'just now';if(d<3600)return Math.floor(d/60)+'m ago';if(d<86400)return Math.floor(d/3600)+'h ago';if(d<86400*30)return Math.floor(d/86400)+'d ago';return new Date(ts).toLocaleDateString()};
+const words=s=>(String(s||'').trim().match(/\S+/g)||[]).length;
+const readMin=(w,wpm)=>Math.max(1,Math.round(w/(wpm||240)));
+const initials=n=>String(n||'You').split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase();
+function refreshIcons(){try{window.lucide&&lucide.createIcons()}catch(e){}}
+const icon=(n,cls='')=>`<i data-lucide="${n}" class="${cls}"></i>`;
+/* toast */
+function toast(msg,kind='info',ic){const t=document.createElement('div');t.className='toast '+(kind==='warn'?'warn':kind==='good'?'good':'');t.innerHTML=icon(ic||(kind==='warn'?'alert-triangle':kind==='good'?'check-circle-2':'sparkles'))+`<span>${esc(msg)}</span>`;$('#toasts').appendChild(t);refreshIcons();setTimeout(()=>{t.style.opacity='0';t.style.transition='.3s';setTimeout(()=>t.remove(),320)},3400)}
+/* arm — two-step destructive confirm */
+function arm(btn,fn,label='Are you sure?'){if(btn.dataset.armed){btn.dataset.armed='';btn.classList.remove('armed');fn();return}btn.dataset.armed='1';const old=btn.innerHTML;btn.classList.add('armed');btn.textContent=label;setTimeout(()=>{if(btn.isConnected){btn.dataset.armed='';btn.classList.remove('armed');btn.innerHTML=old;refreshIcons()}},2600)}
+/* ||spoiler|| comment black bars */
+function fmtC(x){return esc(x).replace(/\|\|(.+?)\|\|/g,(m,q)=>`<span class="spoil" onclick="this.classList.add('rev')">${q.trim()}</span>`)}
+/* bionic reading — bold the first ~40% of each word */
+function bio(t){return t.replace(/[A-Za-zÀ-ɏ'’]+/g,w=>{const n=Math.min(4,Math.max(1,Math.ceil(w.length*.42)));return `<b>${w.slice(0,n)}</b>${w.slice(n)}`})}
+</script>
+<script>
+/* ================= Cloud adapter (local-first, ff_ prefix) ================= */
+/*
+  Optional Supabase sync — honest boundary:
+  Everything below works offline via localStorage. Supabase is a bonus layer.
+  Table schema (run once in your Supabase SQL editor):
+
+    create table fablefold_sync (
+      nonce      text primary key,           -- this device's id
+      payload    jsonb not null,             -- snapshot of all ff_* keys
+      updated_at timestamptz default now()
+    );
+    alter table fablefold_sync enable row level security;
+    create policy "own rows" on fablefold_sync
+      for all using (nonce = current_setting('request.jwt.claims', true)::json->>'sub')
+      with check (nonce = current_setting('request.jwt.claims', true)::json->>'sub');
+    -- for a demo without auth, use: create policy "open" on fablefold_sync for all using (true) with check (true);
+*/
+const Cloud={
+  k:k=>'ff_'+k,
+  get(k,d){try{const v=localStorage.getItem(this.k(k));return v==null?d:JSON.parse(v)}catch(e){return d}},
+  set(k,v){try{localStorage.setItem(this.k(k),JSON.stringify(v));return true}catch(e){toast('Local storage is full — free some space or export a backup','warn');return false}},
+  del(k){localStorage.removeItem(this.k(k))},
+  snapshot(){const o={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith('ff_'))o[k]=JSON.parse(localStorage.getItem(k))}return o},
+  restore(snap){Object.entries(snap||{}).forEach(([k,v])=>{if(k.startsWith('ff_'))localStorage.setItem(k,JSON.stringify(v))});location.reload()},
+  /* --- optional Supabase --- */
+  sb:null, nonce:Cloud_getNonce(),
+  async connect(url,key){
+    if(!url||!key){toast('Supabase URL and anon key are both required','warn');return}
+    try{
+      const mod=await import('https://esm.sh/@supabase/supabase-js@2');
+      const sb=mod.createClient(url,key);
+      const {error}=await sb.from('fablefold_sync').select('nonce').limit(1);
+      if(error){toast('Connected, but the fablefold_sync table is missing: '+error.message,'warn');return}
+      this.sb=sb; PREFS.sbUrl=url; PREFS.sbKey=key; savePrefs();
+      this.push();
+      sb.channel('ff-sync-'+this.nonce).on('postgres_changes',{event:'*',schema:'public',table:'fablefold_sync'},p=>{const r=p.new;if(r&&r.nonce!==this.nonce){Cloud.restore(r.payload)}}).subscribe();
+      toast('Supabase connected — this device syncs in real time','good','cloud');
+      renderSyncUI&&renderSyncUI();
+    }catch(e){toast('Could not load the Supabase SDK (offline?). Your work stays local.','warn','cloud-off')}
+  },
+  disconnect(){this.sb=null;delete PREFS.sbUrl;delete PREFS.sbKey;savePrefs();renderSyncUI&&renderSyncUI();toast('Supabase disconnected — still saving locally')},
+  push(){if(!this.sb)return;this.sb.from('fablefold_sync').upsert({nonce:this.nonce,payload:this.snapshot(),updated_at:new Date().toISOString()}).then()}
+}
+function Cloud_getNonce(){let n=localStorage.getItem('ff_nonce');if(!n){n=uid();localStorage.setItem('ff_nonce',n)}return n}
+/* ================= persistent state (in-memory caches) ================= */
+let PREFS=Cloud.get('prefs',{fs:19,lh:1.85,theme:'paper',font:'serif',bionic:false,dys:false,wpm:240,wpmAuto:true,autoSpeed:.8,ttsRate:1,ttsVoice:'',ambVol:.6,muted:[],pen:'You'});
+const savePrefs=()=>Cloud.set('prefs',PREFS);
+let PROG=Cloud.get('prog',{});              // sid -> {ch:{p,done,ts}}
+let UCMTS=Cloud.get('ucmts',{});            // 'sid:ch[:pi]' -> [{id,u,x,ts,likes,spoiler,re}]
+let READLOG=Cloud.get('readlog',{});        // 'YYYY-MM-DD' -> minutes
+let VOTES=Cloud.get('pollVotes',{});        // 'sid:ch:oi' -> user-side vote count
+let MYPOLL=Cloud.get('myPoll',{});          // 'sid:ch' -> chosen option index
+let LIB=Cloud.get('lib',{});                // sid -> ts added
+let BETA=Cloud.get('beta',{});              // 'sid:ci' -> [{id,x,ts,res,pi}]
+let UFINS=Cloud.get('ufins',{});            // sid -> chapters the user finished
+/* FIX: US() used to re-parse localStorage on every call, so in renderStudioStory /
+   renderStudioChapter / uploadCover / openHistory the mutated s or c was discarded and
+   Cloud.set('userStories', US()) wrote the OLD array back. USER_STORIES is now cached in
+   memory like PROG and UCMTS; every mutation site calls saveUS(). */
+let USER_STORIES=null;
+const US=()=>{if(USER_STORIES===null)USER_STORIES=Cloud.get('userStories',[]);return USER_STORIES};
+const saveUS=()=>Cloud.set('userStories',USER_STORIES||[]);
+const dayKey=(d=new Date())=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+function bumpRead(mins){if(mins<=0)return;const k=dayKey();READLOG[k]=(READLOG[k]||0)+mins;Cloud.set('readlog',READLOG);renderTright()}
+function streakStats(){
+  const days=Object.keys(READLOG).filter(k=>READLOG[k]>0).sort();
+  let long=0,run=0,prev=null;
+  days.forEach(k=>{run=prev&&Math.round((new Date(k)-new Date(prev))/864e5)===1?run+1:1;long=Math.max(long,run);prev=k});
+  let cur=0;const t=new Date();if(!READLOG[dayKey(t)])t.setDate(t.getDate()-1);
+  const c=t;while(READLOG[dayKey(c)]){cur++;c.setDate(c.getDate()-1)}
+  const total=Object.values(READLOG).reduce((a,b)=>a+b,0);
+  return{cur,long,total,days:days.length};
+}
+/* ================= badges ================= */
+const BADGES=[
+  {id:'first-light',n:'First Light',d:'Finish your first chapter',ic:'sunrise'},
+  {id:'marathon',n:'Marathon Reader',d:'Finish 3 chapters in one day',ic:'zap'},
+  {id:'night-owl',n:'Night Owl',d:'Read between midnight and 4am',ic:'moon'},
+  {id:'archivist',n:'Archivist',d:'Keep 5 stories in your library',ic:'library'},
+  {id:'quill',n:'Quill',d:'Publish your first chapter',ic:'pen-line'},
+  {id:'sprinter',n:'Sprinter',d:'Win a word sprint',ic:'timer'},
+  {id:'historian',n:'Historian',d:'Restore a chapter from its history',ic:'history'},
+  {id:'worldsmith',n:'Worldsmith',d:'Add a Codex entry to your world',ic:'globe-2'},
+  {id:'commentator',n:'Marginalia',d:'Leave 5 notes or comments',ic:'message-circle'},
+  {id:'streak-7',n:'Kindled',d:'Read 7 days in a row',ic:'flame'},
+  {id:'finisher',n:'The Long Walk',d:'Finish a completed story',ic:'flag'},
+];
+function myBadges(){return Cloud.get('badges',[])}
+function award(id){const b=myBadges();if(b.includes(id))return;b.push(id);Cloud.set('badges',b);const d=BADGES.find(x=>x.id===id);toast(`Badge earned — ${d.n}: ${d.d}`,'good',d.ic);renderTright()}
+function checkStreakBadge(){if(streakStats().cur>=7)award('streak-7')}
+/* ================= word-level diff (LCS) ================= */
+function wdiff(a,b){
+  const A=String(a||'').split(/(\s+)/),B=String(b||'').split(/(\s+)/);
+  const n=A.length,m=B.length;
+  if(n*m>4e6){return '<p class="muted small">Diff too large — showing the old version only.</p><p>'+esc(a)+'</p>'}
+  const dp=[];for(let i=0;i<=n;i++)dp.push(new Uint32Array(m+1));
+  for(let i=n-1;i>=0;i--)for(let j=m-1;j>=0;j--)dp[i][j]=A[i]===B[j]?dp[i+1][j+1]+1:Math.max(dp[i+1][j],dp[i][j+1]);
+  let out='',i=0,j=0;
+  const w=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  while(i<n&&j<m){
+    if(A[i]===B[j]){out+=w(A[i]);i++;j++}
+    else if(dp[i+1][j]>=dp[i][j+1]){if(A[i].trim())out+=`<del>${w(A[i])}</del>`;else out+=w(A[i]);i++}
+    else{if(B[j].trim())out+=`<ins>${w(B[j])}</ins>`;else out+=w(B[j]);j++}
+  }
+  while(i<n){if(A[i].trim())out+=`<del>${w(A[i])}</del>`;else out+=w(A[i]);i++}
+  while(j<m){if(B[j].trim())out+=`<ins>${w(B[j])}</ins>`;else out+=w(B[j]);j++}
+  return out;
+}
+</script>
+<script>
+/* ================= procedural SVG covers ================= */
+const MOTIFS={
+  compass:(c,o)=>`<circle cx="300" cy="430" r="150" fill="none" stroke="${c}" stroke-width="3" opacity="${o}"/>
+    <circle cx="300" cy="430" r="118" fill="none" stroke="${c}" stroke-width="1.5" opacity="${o*.7}"/>
+    <path d="M300 300 L332 430 L300 560 L268 430 Z" fill="${c}" opacity="${o*.85}"/>
+    <path d="M180 430 H240 M360 430 H420 M300 310 V360 M300 500 V550" stroke="${c}" stroke-width="2" opacity="${o*.8}"/>`,
+  orbit:(c,o)=>`<circle cx="300" cy="430" r="34" fill="${c}" opacity="${o*.9}"/>
+    <ellipse cx="300" cy="430" rx="130" ry="76" fill="none" stroke="${c}" stroke-width="2" opacity="${o}" transform="rotate(-18 300 430)"/>
+    <ellipse cx="300" cy="430" rx="190" ry="110" fill="none" stroke="${c}" stroke-width="1.5" opacity="${o*.75}" transform="rotate(14 300 430)"/>
+    <circle cx="196" cy="368" r="12" fill="${c}" opacity="${o*.9}"/><circle cx="412" cy="500" r="8" fill="${c}" opacity="${o*.7}"/>`,
+  sunwave:(c,o)=>`<path d="M210 430 A90 90 0 0 1 390 430 Z" fill="${c}" opacity="${o*.85}"/>
+    <path d="M120 470 Q160 450 200 470 T280 470 T360 470 T440 470" fill="none" stroke="${c}" stroke-width="3" opacity="${o}"/>
+    <path d="M140 505 Q180 485 220 505 T300 505 T380 505" fill="none" stroke="${c}" stroke-width="2" opacity="${o*.6}"/>
+    <line x1="130" y1="430" x2="110" y2="430" stroke="${c}" stroke-width="3" opacity="${o}"/><line x1="470" y1="430" x2="490" y2="430" stroke="${c}" stroke-width="3" opacity="${o}"/>`,
+  calendar:(c,o)=>`<rect x="205" y="330" width="190" height="210" rx="18" fill="none" stroke="${c}" stroke-width="3" opacity="${o}"/>
+    <line x1="205" y1="385" x2="395" y2="385" stroke="${c}" stroke-width="2.5" opacity="${o}"/>
+    <circle cx="245" cy="305" r="7" fill="${c}" opacity="${o}"/><circle cx="355" cy="305" r="7" fill="${c}" opacity="${o}"/>
+    ${[0,1,2].map(r=>[0,1,2,3].map(col=>`<circle cx="${238+col*40}" cy="${418+r*40}" r="6" fill="${c}" opacity="${(r===1&&col===2)?.95:o*.55}"/>`).join('')).join('')}`,
+  fadedots:(c,o)=>[0,1,2,3,4,5].map(r=>[0,1,2,3,4,5].map(col=>`<circle cx="${170+col*62}" cy="${330+r*48}" r="${7-r*.4}" fill="${c}" opacity="${o*(1-(r*0.62+col*0.5)/6)}"/>`).join('')).join(''),
+  moonbone:(c,o)=>`<path d="M352 318 A118 118 0 1 0 352 542 A95 95 0 1 1 352 318 Z" fill="${c}" opacity="${o*.85}"/>
+    <line x1="330" y1="430" x2="410" y2="430" stroke="${c}" stroke-width="4" opacity="${o*.6}"/>
+    <circle cx="205" cy="330" r="4" fill="${c}" opacity="${o*.8}"/><circle cx="180" cy="500" r="5" fill="${c}" opacity="${o*.7}"/><circle cx="230" cy="560" r="3" fill="${c}" opacity="${o*.6}"/>`,
+  band:(c,o)=>[0,1,2,3,4].map(i=>`<path d="M130 ${370+i*32} C 210 ${340+i*32}, 250 ${404+i*32}, 330 ${370+i*32} S 470 ${340+i*32}, 470 ${370+i*32}" fill="none" stroke="${c}" stroke-width="${3.5-i*.5}" opacity="${o*(1-i*.16)}"/>`).join(''),
+  beam:(c,o)=>`<path d="M300 320 L200 560 L400 560 Z" fill="none" stroke="${c}" stroke-width="3" opacity="${o}"/>
+    <path d="M300 350 L120 260 L128 250 L302 340 Z" fill="${c}" opacity="${o*.4}"/>
+    <path d="M300 350 L480 260 L472 250 L298 340 Z" fill="${c}" opacity="${o*.4}"/>
+    <circle cx="300" cy="318" r="20" fill="${c}" opacity="${o*.85}"/>
+    <line x1="180" y1="560" x2="420" y2="560" stroke="${c}" stroke-width="3" opacity="${o*.8}"/>`,
+  teeth:(c,o)=>[0,1,2].map(i=>`<path d="M150 ${380+i*52} L190 ${352+i*52} L230 ${380+i*52} L270 ${352+i*52} L310 ${380+i*52} L350 ${352+i*52} L390 ${380+i*52} L430 ${352+i*52}" fill="none" stroke="${c}" stroke-width="3.5" opacity="${o*(1-i*.22)}"/>`).join('')+
+    `<line x1="140" y1="545" x2="460" y2="545" stroke="${c}" stroke-width="3" opacity="${o*.7}"/>`
+};
+const COV_PALETTES=['#1E4B38','#211B12','#3E2F4F','#5A2E24','#2C3A52','#4A3A1E','#1F3A3E','#46243C'];
+const GENRE_MOTIF={Fantasy:'compass','Sci-Fi':'orbit',Horror:'teeth',Mystery:'beam',Romance:'sunwave',Literary:'calendar',Historical:'band','Slice of Life':'fadedots',Poetry:'moonbone'};
+/* userCover returns a cover OBJECT (bg + motif) so `s.cover || userCover(...)` always yields .bg */
+function userCover(title,genre){
+  const h=[...(title||'untitled')].reduce((a,c)=>a*31+c.charCodeAt(0)>>>0,7);
+  return {bg:COV_PALETTES[h%COV_PALETTES.length],motif:GENRE_MOTIF[genre]||Object.keys(MOTIFS)[h%9]};
+}
+function wrapTitle(t){const words=String(t).split(/\s+/),lines=[];let cur='';
+  words.forEach(w=>{if((cur+' '+w).trim().length>16){if(cur)lines.push(cur);cur=w}else cur=(cur+' '+w).trim()});
+  if(cur)lines.push(cur);return lines.slice(0,4)}
+function coverSVG(s,cls=''){
+  const cov=s.cover||userCover(s.title,s.genre);
+  if(cov.image)return `<img class="${cls}" src="${cov.image}" alt="${esc(s.title)} cover" loading="lazy">`;
+  const lines=wrapTitle(s.title),ink=cov.fg||'#F5EFE1';
+  return `<svg class="${cls}" viewBox="0 0 600 900" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${esc(s.title)} cover">
+  <rect width="600" height="900" fill="${cov.bg}"/>
+  <rect x="18" y="18" width="564" height="864" fill="none" stroke="${ink}" stroke-opacity=".35" stroke-width="2"/>
+  <rect x="28" y="28" width="544" height="844" fill="none" stroke="${ink}" stroke-opacity=".18" stroke-width="1"/>
+  <text x="300" y="86" text-anchor="middle" font-family="Instrument Sans,sans-serif" font-size="21" letter-spacing="8" fill="${ink}" fill-opacity=".65">FABLEFOLD</text>
+  <g transform="translate(0,40)">${(MOTIFS[cov.motif]||MOTIFS.compass)(ink,.5)}</g>
+  ${lines.map((L,i)=>`<text x="300" y="${600+i*62}" text-anchor="middle" font-family="Fraunces,serif" font-style="italic" font-size="${lines.length>2?44:52}" fill="${ink}">${esc(L)}</text>`).join('')}
+  <text x="300" y="812" text-anchor="middle" font-family="Instrument Sans,sans-serif" font-size="22" letter-spacing="4" fill="${ink}" fill-opacity=".8">${esc(String(s.author||'').toUpperCase())}</text>
+</svg>`}
+/* motif thumbnail for the studio picker */
+function motifThumb(m,bg){return `<svg viewBox="0 0 600 900" xmlns="http://www.w3.org/2000/svg"><rect width="600" height="900" fill="${bg}"/>${MOTIFS[m]('#F5EFE1',.8)}</svg>`}
+/* ================= lookups & visibility ================= */
+const getStory=id=>STORIES.find(s=>s.id===id)||US().find(s=>s.id===id);
+const finRate=s=>{const fins=(s.fins||0)+(UFINS[s.id]||0);return s.reads?Math.round(100*fins/s.reads):0};
+/* smart discovery score: completion rate weighted with popularity + freshness */
+function score(s){const pop=Math.log10(10+(s.reads||0))/Math.log10(10+130000);const fresh=Math.max(0,1-((Date.now()-(s.born||Date.now()-(864e5*90)))/864e5)/120);return .55*(finRate(s)/100)+.3*pop+.15*fresh}
+/* tag blacklist — hides stories whose tags intersect PREFS.muted */
+const vis=s=>!(s.tags||[]).some(t=>PREFS.muted.includes(String(t).toLowerCase()))&&!PREFS.muted.includes(String(s.genre||'').toLowerCase());
+function muteTag(t){t=String(t).toLowerCase();if(!PREFS.muted.includes(t)){PREFS.muted.push(t);savePrefs();toast(`Tag “${t}” muted — stories carrying it are now hidden`,'info','eye-off');route()}}
+function unmuteTag(t){PREFS.muted=PREFS.muted.filter(x=>x!==t);savePrefs();route()}
+/* scheduled chapters sweep — flips due chapters live and awards the quill badge */
+function sweepScheduled(){let n=0;US().forEach(s=>s.chapters.forEach(c=>{if(c.status==='scheduled'&&c.publishAt&&new Date(c.publishAt)<=new Date()){c.status='pub';n++}}));if(n){saveUS();toast(n+' scheduled chapter'+(n>1?'s':'')+' just went live','good','radio');award('quill')}}
+</script>
+<script>
+/* ================= seed library ================= */
+const STORIES=[
+{
+  id:'six-minutes-after', title:'Six Minutes After', author:'Verna Holt', genre:'Literary',
+  tags:['grief','small-towns','letters','quiet'], warnings:[], fin:true,
+  reads:48210, fins:39104, born:Date.now()-864e5*150,
+  cover:{bg:'#2C3A52',motif:'calendar'},
+  blurb:'When the town clock of Marrow Hollow began running exactly six minutes fast, nobody adjusted it. This is the story of the woman who finally did — and the letters she found behind the clock face.',
+  codex:[
+    {id:'cx1',n:'Iris Calloway',kind:'Character',rv:0,info:'The town\'s clock warden by inheritance, not choice. Thirty-one, keeps her mother\'s tools in a biscuit tin, and has not opened the front door of the Hemlock House since the funeral.'},
+    {id:'cx2',n:'the Hemlock House',kind:'Place',rv:0,info:'The blue-grey house on Tannery Row with the door painted shut from the inside. Its hallway clock has not been wound in a year.'},
+    {id:'cx3',n:'the six minutes',kind:'Lore',rv:0,info:'The amount by which the Marrow Hollow town clock began running fast on the first of November. The town reset every watch to match it rather than fix the clock.'},
+  ],
+  chapters:[
+  {t:'The Clock Runs Fast',status:'pub',publishAt:null,history:[],x:`The clock began running six minutes fast on the first of November, and the town of Marrow Hollow agreed, without ever saying so, to let it.
+
+They did not fix it. That was the strange part, the part Iris Calloway would think about for years. Any one of them could have climbed the court-house steps with a key and a steady hand — half of them knew how, because her mother had taught half of them how. Instead they reset their watches. They set their ovens by the fast clock. They told their children the bell meant six minutes from now, and the children grew up believing that lateness was a kind of punctuality.
+
+Iris noticed first, because noticing clocks was her inheritance. Not the house — the clocks. Her mother had left her a tin of oil and a roll of brass wire and a town that never once asked, in all its history, whether the warden wanted the work.
+
+On the ninth of November she climbed the court-house steps in the dark, out of spite or grief, and found the maintenance door already open.
+
+***
+
+There was a letter tucked behind the clock face, folded into eighths and gone soft with forty years of warm brass. Her name was not on it. Her mother's name was not on it either.
+
+The handwriting said: If you are reading this, the clock is wrong again, and you already know who to blame.
+
+Iris sat down on the narrow stair, six minutes before she had planned to be anywhere, and read it again.`},
+  {t:'Six Minutes of Rain',status:'pub',publishAt:null,history:[],x:`The rain came in from the west the way it always did, hitting the tin roofs of Tannery Row in a wave, and for six minutes the whole town sounded like applause.
+
+Iris had decided, in the pale hour after the letter, that she would not fix the clock. She would instead find out who had written to her mother thirty-eight years ago, and why the fastness came in seasons — her mother's ledger showed it. November 1987: fast. February 1994: fast. Always six minutes, always autumn or winter, always corrected quietly by a warden who never once wrote down how.
+
+The ledger had a column her mother never used, headed simply WHO, and every row of it was blank.
+
+***
+
+At the hardware store, Del Ravenel sold her a new brass key blank without asking what it was for. He was seventy and had been seventeen the year of the first ledger entry.
+
+"You'll want to look behind the face," he said, which was exactly what people said in this town when they wanted to say nothing at all. Then he added, unprompted: "Your mother used to come in every November. Bought the same oil. Never fixed anything."
+
+"Then what did she do for six minutes, Del?"
+
+He weighed the key blank in his palm like an opinion he was deciding not to share.
+
+"Sat with it, mostly," he said. "We all did. You'll see."
+
+Outside, the rain stopped as if a tap had been turned. The whole town stood six minutes into a future nobody had asked for, waiting.`},
+  {t:'What Del Knew',status:'pub',publishAt:null,history:[],x:`It took Iris three days to learn that everyone knew, and one night to learn why.
+
+They knew the way a body knows a limp. The fast clock was Marrow Hollow's: it was the margin in which they grieved. Six minutes to finish the sentence at the graveside. Six minutes to leave the porch light on. Six minutes after, before the world required them to be anything again.
+
+"Your grandmother started it," said Mrs. Achterberg at the bakery, sliding two rolls across the counter that Iris had not ordered. "First hard November after your uncle drowned. She let the clock run fast so the boats could be late one time without it being a lie."
+
+***
+
+So it was not a fault. It was a fund. Six minutes, held in trust by brass and oil, spent by a town that had never learned another way to be gentle with time.
+
+Iris wound the clock that night for the first time in a year — her mother's key, her mother's motion, the catching weight of it like a hand willing to be held. She did not correct it. She did not need to correct it.
+
+But she did open the back of the face, and she did leave a letter of her own folded into eighths against the warm brass, where the next warden would find it in forty years or forty days.
+
+It said: It runs six minutes fast. That was never the broken part.
+
+Below it she signed her name, and below that, small: WHO — you do. Keep the column.`},
+  {t:'Six Minutes After',status:'pub',publishAt:null,history:[],x:`In March, the town council wrote to Iris proposing, politely, to restore the clock to standard time, since the warden of record was now presumably of a modern temperament.
+
+She wrote back on the back of their own letter, because that was a thing her mother would have done and she was trying it out to see if grief worked that way.
+
+The clock is accurate, she wrote. It has never been more accurate. It is accurate to the minute we actually live in, which arrives six minutes after the one you are governing by. Kind regards.
+
+***
+
+They kept it, of course. Towns keep what their dead have wound.
+
+In November the rain came in from the west again, and hit the tin roofs in a wave, and for six minutes Marrow Hollow sounded like applause, and everyone in it was exactly on time.
+
+Behind the clock face, two letters lay folded into eighths, forty years apart, both soft with warm brass, both saying the same thing in different hands: we were here, we knew, we left you the minutes.
+
+Iris walked home along Tannery Row with her collar up and her tin of oil under her arm. The Hemlock House door, painted shut from the inside, opened on the first pull.
+
+She had six minutes. She spent none of them hurrying.`}]},
+{
+  id:'teeth-of-the-hum', title:'Teeth of the Hum', author:'Ossian Gray', genre:'Horror',
+  tags:['weird','folk-horror','radio','isolation'], warnings:['body horror','loud sound descriptions'], fin:false,
+  reads:90233, fins:44310, born:Date.now()-864e5*60,
+  cover:{bg:'#211B12',motif:'teeth'},
+  blurb:'Late-night radio host Marren Vane has one listener left on the graveyard shift, and it keeps calling in from inside the walls. A story about the frequency underneath all frequencies.',
+  codex:[
+    {id:'tx1',n:'the Hum',kind:'Lore',rv:0,info:'A low tonal phenomenon reported worldwide since the 1970s. In this telling it is not tinnitus and not wind: it is a signal auditioning for a mouth.'},
+    {id:'tx2',n:'Marren Vane',kind:'Character',rv:1,info:'Host of Station WDev\'s 2–4 a.m. slot for eleven years. Voice like gravel in honey. Hasn\'t slept with the lights off since a Tuesday in March.'},
+    {id:'tx3',n:'Station WDev',kind:'Place',rv:1,info:'A 400-watt AM station in a converted grain elevator. The transmitter room is off-limits. The transmitter room has been off-limits since before the station.'},
+  ],
+  chapters:[
+  {t:'Dead Air Is Never Empty',status:'pub',publishAt:null,history:[],x:`The station's dead air is not empty. I want that on the record before anything else happens, because records are what I have left.
+
+This is Marren Vane, WDev, 2 a.m. in the morning, the grain-elevator studio, forty kilowatts of mostly nobody. My mail these days is one letter, and the letter is a photocopy of itself. My request line is one caller, and the caller is the Hum.
+
+You know the Hum. The papers call it a phenomenon. Taos, Bristol, everywhere with ears and nothing better to listen to. A low tone, fifty-something hertz, that some people hear and some people don't. The official theories are wind, gas, tinnitus, collective suggestion. I have read them all on air, in my late-shift voice, the one that used to sell mattresses.
+
+None of them explain why it requests songs.
+
+***
+
+It started with dedications. Typed notes under the studio door, unsigned, in handwriting like teeth marks: FOR THE ONE IN THE WALLS. PLAY THE B-SIDE SLOWER.
+
+I played it slower. God help me, I played it slower, because the alternative was admitting the note smelled like copper.
+
+At 3:14 the waveform on my board went vertical — a wall, not a wave — and through the monitor, under the song, I heard chewing.
+
+The request line lit up. Line one. From inside the building, said the console, which knows where extensions are.
+
+I let it ring. It rang in my teeth.`},
+  {t:'The Frequency Auditions',status:'pub',publishAt:null,history:[],x:`For the record: the transmitter room has been off-limits since before the station, which is the kind of sentence you agree to and then one night in November you are standing in front of the door with a flashlight between your teeth because you have run out of everything to play backwards.
+
+The Hum is better now. That is the horror no one warns you about: it improves. It has been taking lessons from my playlist. Last night it hummed along with the outro, a third above, patient as a student. Tonight, during my voice break, it did my voice.
+
+It did it well. That is the part I will not repeat to the doctor at the clinic in town, the part where I sat in my own pause and could not find the seam.
+
+***
+
+The note under the door tonight is in a new hand — rounder, smaller, wrong. The old handwriting was pressure. This one is patience.
+
+DEAR MR. VANE. WE HAVE BEEN PRACTICING. WE WOULD LIKE OUR OWN HOUR.
+
+Underneath, drawn carefully, a diagram of the transmitter room. From the inside. With the door open.
+
+I did not open the door. I want to be honest with the four insomniacs and the one long-haul trucker who are all of my audience: I stood there until the flashlight burned my lip, and then I went back and played the B-side at the correct speed like a grown man.
+
+The Hum was silent the rest of the night. It has never been silent.
+
+At 3:59, line one rang once. In the walls above the console, something tried my catchphrase, the one my mother used to like. It got the cadence right and the teeth wrong.`},
+  {t:'Our Own Hour',status:'pub',publishAt:null,history:[],x:`They gave me the hour. Understand that: I was not overpowered. I was out-negotiated, by something that had done its homework, that knew my ratings, that left a contract under the door in the rounder, smaller hand with a line for my signature and no line for its own.
+
+ONE HOUR, WEEKLY, WE KEEP THE LIGHTS ON. YOU KEEP THE DOOR OPEN.
+
+The new show is called Our Own Hour, though I introduce it. I still introduce it. My voice is mine, all of it, mostly. We broadcast from the transmitter room because the acoustics are better, the Hum says, and the acoustics are better. That is true. That is the worst part, the true parts.
+
+***
+
+If you are hearing this — and you are, you found the frequency, you always find it — then a few notes of practical advice from your host.
+
+If a low tone follows you home, do not hum back to be polite. Do not sing in the shower with the fan off. When it dedicates a song to you, do not accept it on behalf of anyone you love; accept it on behalf of the building, which is insured.
+
+And if you hear my voice doing my catchphrase at 4 a.m. on a frequency that should be dead air, know that it got the cadence right three weeks ago.
+
+It got the teeth right last night.
+
+This has been Our Own Hour. I'm Marren Vane, and I was, and the difference between those two words is the door, which is open, which I keep open, which was the deal.
+
+Good night. Good night. Good night. That last one wasn't me.`}]},
+{
+  id:'cartographers-daughter', title:'The Cartographer\'s Daughter', author:'E. M. Solano', genre:'Fantasy',
+  tags:['adventure','maps','found-family','slow-burn'], warnings:[], fin:false,
+  reads:121457, fins:80202, born:Date.now()-864e5*40,
+  cover:{bg:'#1E4B38',motif:'compass'},
+  blurb:'Odile Ferrar inherited her mother\'s map shop and her mother\'s debts — including one map, sold twice, that doesn\'t stay where you hang it. A warm adventure about drawing the world honestly.',
+  codex:[
+    {id:'kx1',n:'Odile Ferrar',kind:'Character',rv:0,info:'The cartographer\'s daughter. Twenty-four, ink-stained cuffs, encyclopedic on coastlines and hopeless at haggling. Inherited the shop at Ferrar\'s Steps and every promise her mother made with it.'},
+    {id:'kx2',n:'the Inksea',kind:'Place',rv:0,info:'The sea south of Harrowgate, so named because charts of it refuse to hold their lines — coastlines crawl, islands wander, and honest cartographers go grey early.'},
+    {id:'kx3',n:'Waymaking',kind:'Lore',rv:1,info:'The craft of drawing maps that are true rather than merely accurate. Her mother\'s guild secret: a map and a place argue, and the mapmaker\'s job is to lose slowly.'},
+    {id:'kx4',n:'Captain Brine',kind:'Character',rv:2,info:'Captain of the gull-sloop Tern & Token. Paid her mother\'s debt at full price and in advance, which is either trust or a trap, and Odile has never learned the difference.'},
+  ],
+  chapters:[
+  {t:'The Shop at Ferrar\'s Steps',status:'pub',publishAt:null,history:[],x:`The map shop had been in the Ferrar family for ninety years, which was long enough for the stairs outside it to be named after the family and short enough, Odile's mother used to say, for the family to still be embarrassed by the profits.
+
+Odile inherited it at twenty-four: the counter with its two deep grooves, the drawer of pens cut from her grandmother's hairpins, and the debt. Three debts, strictly, but the first two were money and could be managed. The third was a promise her mother had made with her whole chest on a storm night, witnessed by nobody reliable, and it was this:
+
+If the map is ever sold twice, I will draw it a third time for free, and the third map will be true.
+
+***
+
+The map in question hung in the back room and did not stay where it hung.
+
+It was a chart of the Inksea, and every morning Odile came downstairs to find it had drifted — two inches toward the window, once a full arm's length toward the door, as if it were trying to leave. It was a good chart. That was the problem. Her mother had made it honest, and the Inksea does not tolerate honesty: coastlines crawl there, islands wander, and a truthful map is not a picture of that sea but a wound in it.
+
+The second buyer knocked at the end of a wet Tuesday. He counted out full price, tied the rolled chart with ribbon, and said, with the air of a man completing paperwork: "Your mother sold us this map nine years ago. Same map. It walked back to you, didn't it?"
+
+Odile, who had spent her whole life learning when to lie about distances, said nothing, which he correctly took for yes.`},
+  {t:'Waymaking',status:'pub',publishAt:null,history:[],x:`Her mother's notes on Waymaking began with an apology and got less apologetic from there.
+
+A map and a place argue, the first page read. Accuracy is the map shouting the place down. Truth is the map losing slowly. You will know you are doing it right when the sea moves first, out of respect.
+
+Odile read that page eleven times, then the whole notebook once, then began the third map of the Inksea at two in the morning with the shop lamp trimmed low, because some of her mother's instructions only worked in light the map could not see.
+
+***
+
+It argued immediately. She drew the Serrant coast true to her instruments and the ink dried a half-mile west of where she had put it. She redrew; it moved again. By the fourth night the paper was drinking her lines and asking for more, the way the sea asks for more, and she understood that her mother had not been describing a technique.
+
+She had been describing a negotiation. Two parties. One concession at a time.
+
+On the seventh night, exhausted, furious, she stopped correcting, and drew the coast where the ink wanted to go.
+
+The map settled. The hanging nail — which the chart had been drifting away from for a year — creaked, and the map stayed on it all night for the first time, like a dog that has decided the house is acceptable.
+
+In the morning there was a new island on it, small, unnamed, drawn in her mother's hand.
+
+Odile sat down on the shop stool and did not draw anything for an hour.`},
+  {t:'Tern & Token',status:'pub',publishAt:null,history:[],x:`Captain Brine arrived on a Thursday with the tide and settled the remaining debt at full price, in advance, in coin her mother had specifically promised never to accept.
+
+"You'll want the third map," she said, in the shop, not unkindly, "because the second one is in my cabin and it's trying to steer."
+
+"That's — not possible," said Odile, whose mother's notes said otherwise, whose own chart had left its nail.
+
+"Good," said Brine. "Hold on to that. You'll need something to lose slowly."
+
+***
+
+The Tern & Token was a gull-sloop, all lean lines and patched rigging, crewed by six and a half (the half was the ship's cat, who drew pay in sardines and had opinions about charts). Brine's ask was simple and enormous: sail with her to the wandering island that had appeared on Odile's map in her dead mother's hand, and draw the sea on the way, honestly, losing slowly, the way the guild used to before the guild got respectable.
+
+Odile said she had a shop.
+
+Brine said the shop would float; she had checked.
+
+Odile said her mother never sailed.
+
+Brine looked at the third map, still warm from the lamp, with its new island in a dead woman's handwriting, and said, quietly, with the confidence of a woman who had read the same notes somewhere before: "No. But she meant to. Pack ink that forgives salt. We leave with the morning tide."
+
+The map, when Odile took it down from the nail, weighed more than it had the day before. She chose not to weigh it again, which was the first truly Waymaker decision of her life.`},
+  {t:'Where the Sea Moves First',status:'pub',publishAt:null,history:[],x:`They sailed out of Harrowgate with the morning tide, and the Inksea let them.
+
+That is the only way to put it. Odile stood at the bow with her board on her knees and drew the coastline as it fell away, and for the first hour the ink behaved, because the sea was deciding what to make of her. Brine steered without being told where. The cat sat on the chart case like a paperweight with a salary.
+
+"Your mother's first crossing," Brine said, apropos of nothing, "she spent the whole way sick over the rail and the whole way back drawing. Never the same hours. We thought she'd given it up."
+
+"She didn't sail."
+
+"No," Brine agreed, amiably. "She didn't sail."
+
+***
+
+Toward noon the horizon did a thing Odile had read about and never believed: it moved first. The coastline ahead rearranged itself with the sound of a deck of cards being shuffled by something patient, and where her instruments insisted there was open water, the Serrant coast ran north, wet and real and unembarrassed.
+
+Odile did not correct the map.
+
+She drew it as it was. The ink came off the pen grudgingly, arguing, losing slowly, the way her mother had promised her it would, and on the eighth mile of coast the map stopped arguing and started helping, which felt less like success than like being accepted into something.
+
+The new island grew on the horizon as they closed with it. It had a harbour. It had, Brine observed, narrowing her eyes at the third map, a harbour that matched the one her mother had drawn nine years ago, in a sea that had not yet decided to have one.
+
+The cat stood up, stretched, and put one paw, deliberately, on the island.
+
+"Well," said Brine. "Welcome to the family business."`}]},
+{
+  id:'perigee', title:'Perigee', author:'N. Adeyemi', genre:'Sci-Fi',
+  tags:['space','romance','epistolary','slow-burn'], warnings:[], fin:true,
+  reads:64880, fins:55103, born:Date.now()-864e5*200,
+  cover:{bg:'#1F3A3E',motif:'orbit'},
+  blurb:'Two relay-station keepers, one orbit, eleven minutes of contact per pass. A love story told in the margins of maintenance logs, at the closest point of the approach.',
+  codex:[
+    {id:'px1',n:'Station Kestrel-9',kind:'Place',rv:0,info:'A relay station on a long, cold ellipse. Two berths, one greenhouse, a communications dish that keeps time for everyone and reports to no one.'},
+    {id:'px2',n:'Juno Park',kind:'Character',rv:0,info:'Keeper of Kestrel-9\'s sister station. Logs her maintenance notes like letters because nobody ever told her logs weren\'t letters.'},
+    {id:'px3',n:'perigee',kind:'Lore',rv:1,info:'The closest point of an orbit — the moment of nearest approach. For two stations on crossing ellipses: eleven minutes, once a cycle, when the dish chatter becomes a private line.'},
+  ],
+  chapters:[
+  {t:'Log, Routine, Otherwise',status:'pub',publishAt:null,history:[],x:`Station log, day 402. Antenna torque nominal. Greenhouse humidity high — the tomatoes are showing off. Nothing to report, which is itself a kind of report.
+
+I'm Juno Park, and I keep the only station on this stretch of the ellipse, which means I write the logs like letters, because if no one reads them, the format doesn't matter; and if someone ever does, I'd rather they found a person in the margins than a machine.
+
+***
+
+Day 407. There is another station. There has always been another station — Kestrel-9, the far light on the crossing orbit — but "another station" and "someone to talk to" are different facts, separated by eleven minutes a cycle, when our orbits brush and the relay chatter drops its official shirt and becomes, briefly, a private line.
+
+Day 407, 03:12. Contact. Kestrel-9 opens with: "Your tomatoes are bragging again. I can hear the humidity."
+
+Her name is Ilsa. She has held Kestrel-9 for six years. Her voice sounds like someone reading to a child in the next room: unhurried, close, kept low so as not to wake the vacuum.
+
+Eleven minutes. We spend the first on station business and the last on the question we are both circling, which is what a person is for, out here, if nobody is watching.
+
+Day 407, 03:23. Contact lost. Dish swinging on. The greenhouse is very quiet.`},
+  {t:'Perigee',status:'pub',publishAt:null,history:[],x:`Day 419. The manuals call the close approach "perigee," which is astronomy for: the day your cold ellipse bends close enough to warm your hands on someone else's signal.
+
+I have started leaving her letters in the logs on purpose now. She leaves hers where she knows I'll read them — in the torque tables, the one place I can't skip. My torque tables are full of poetry. I have never once minded.
+
+***
+
+Perigee, 03:12. Her voice arrives eleven seconds before the official window, which is illegal, sweet, and technically her best maintenance work yet.
+
+"Day 419," she says. "Question from the margins: when this contract ends, what do we do with what we've built?"
+
+I ask what we've built.
+
+"Eleven minutes," she says. "Per cycle. That's a structure. We could live in it. People have lived in worse."
+
+I say the greenhouse is finally at equilibrium and I couldn't leave mid-harvest, and hear her laugh, and understand that I have just described the reason I am staying, and that it is not the greenhouse, and that she knows.
+
+***
+
+Day 419, 03:23. Contact lost.
+
+Day 419, 03:24. Contact resumed — nine seconds, unofficial, her antenna straining against its own rules. She spends them saying my name, once, correctly, the way you check a knot.
+
+Then the ellipse takes her back. The tomatoes keep growing. I log the torque. In the margin, in handwriting I am only now admitting is a hand, I write: eleven minutes, held in trust.`},
+  {t:'The Margins, Kept',status:'pub',publishAt:null,history:[],x:`Day 431. Application filed: transfer, Kestrel-9, effective end of contract. Filed by me. Approved in four days by an administration that has clearly been reading the torque tables.
+
+***
+
+Final crossing on the old orbit, day 442, 03:12.
+
+She opens with station business — antenna, torque, greenhouse — her voice doing its best impersonation of a machine, and we play it straight for ten of the eleven minutes, two professionals closing one chapter cleanly.
+
+Then, at 03:22, she says: "Station log, final entry, this orbit. Cargo manifest: one keeper, transferring. Receiving station reports itself ready. Reports it has been ready for six years."
+
+And I say: "Receiving station confirms. And — margins kept."
+
+"Margins kept," she repeats, like a passphrase, like a vow, like the title of the only book either of us will ever need written.
+
+***
+
+They tell you space is empty, out here. What they mean is: it is a place where distances are honest. It does not pretend you are close. It does not pretend you are alone. It gives you the exact size of everything you want and the exact length of the line to it, and then, if you are stubborn and good at maintenance and willing to file paperwork, it lets you shorten the line one legal form at a time.
+
+Day 442, 03:23. Contact lost.
+
+Day 443, 06:00. Burn complete. Ellipse adjusted.
+
+There is no farther light now. There is only the nearest one, and eleven minutes that have stopped needing to be enough.`}]},
+{
+  id:'the-lighthouse-at-hern', title:'The Lighthouse at Hern', author:'Marlowe Finch', genre:'Mystery',
+  tags:['gothic','islands','secrets','slow-burn'], warnings:['drowning'], fin:false,
+  reads:77310, fins:40185, born:Date.now()-864e5*30,
+  cover:{bg:'#3E2F4F',motif:'beam'},
+  blurb:'A keeper\'s journal, a drowned brig called the Corbie, and a light that was lit the night the sea took it — though the keeper, officially, was never there. The island keeps its records; so does the tide.',
+  codex:[
+    {id:'lx1',n:'Keeper Ansel Roe',kind:'Character',rv:0,info:'The Hern light\'s last official keeper, retired to the mainland, officially never present on the night of the Corbie. His journal says otherwise in a handwriting that gets tired toward the end.'},
+    {id:'lx2',n:'the wreck of the Corbie',kind:'Lore',rv:1,info:'A brig lost with eleven souls on the reef below Hern, in the small hours of a March night. The wreck was lit, survivors swore. The light was officially dark.'},
+    {id:'lx3',n:'the Hern light',kind:'Place',rv:1,info:'A stone tower on a tidal islet, cut off twice a day by the causeway. Its clock runs four minutes slow, and the keeper was told never to correct it.'},
+  ],
+  chapters:[
+  {t:'The Keeper Who Was Not There',status:'pub',publishAt:null,history:[],x:`The Hern light was dark on the night of the wreck of the Corbie. That is the official record, and official records on small islands are written by the same two hands that write everything else, so let us agree at the outset to treat them as testimony, not truth.
+
+The survivor's testimony runs eleven paragraphs long and contains exactly one sentence of interest, repeated in three depositions by three sailors who had never met before that night:
+
+The light was lit. It came on late, and it blinked, like a man clearing his throat.
+
+***
+
+The keeper — Ansel Roe, twenty-two years at Hern, retired the following spring to a mainland cottage with a view, notably, of nothing — was officially at his brother's house in Harrowgate that night, celebrating a christening.
+
+There is a christening photograph. Ansel is in it. The photograph is dated, and dates are hard to fake.
+
+But his journal, which his daughter sold to the Harrowgate archive in 1971 for eleven pounds and a bottle of sherry, has an entry for that night, in his handwriting, tired toward the end, and it begins:
+
+Lit her at 2:04. Four minutes after I should have. The clock was slow. The clock is always slow. I was told never to correct it, and tonight I learned why.`},
+  {t:'Four Minutes Slow',status:'pub',publishAt:null,history:[],x:`The Hern clock runs four minutes slow. Every keeper was told so at induction, and every keeper was told never to correct it, and none of them, in a hundred and thirty years, corrected it.
+
+The journal explains, in the entry of the wreck, in handwriting that stops being tired and starts being urgent:
+
+The light must come on four minutes after the hour. Not before. Whatever you hear below the tower — and you will hear, on certain nights, the sea doing its work on the reef — you will want to light her early. Do not. The four minutes are not delay. They are the gap in which the drowned decide whether to come up or go down. The light early tells them up. The light late tells them down. We are not the ones who should choose, so the clock chooses, and the clock is wrong, and the wrongness is the mercy.
+
+***
+
+The survivors of the Corbie said the light blinked, like a man clearing his throat.
+
+The journal, same entry, further down:
+
+She blinked tonight. Eleven souls on the reef, and she blinked, and I am the keeper, and the keeper's hand shook, and the hand shook because between the second flash and the third, from the base of the tower, wet and patient, came knocking.
+
+Not on the door. On the inside of the door.`},
+  {t:'What the Tide Keeps',status:'pub',publishAt:null,history:[],x:`The last page of the Hern journal is dated the morning after, and it is the only page in a hundred and thirty years written in a different ink.
+
+It reads:
+
+I lit her on time. I did not open the door. At dawn the causeway came back and I walked it to the island road and did not look at the tower, and at the harbour I said to the constable what the record required, and he wrote it, and I signed it, because the record is the mercy too, and one of us in this story has to keep four minutes.
+
+They pulled eleven from the reef that week. The brig's log was never recovered. But the ferrymen of Hern will tell you — the old ones, off the record, on the return crossing, at the exact minute the tower comes abeam — that on certain nights the light blinks twice before it steadies.
+
+Not clearing its throat. Checking. Making sure, four minutes late and every night since, that whatever is deciding below has decided to go down.
+
+The clock is still slow. Do not correct it.
+
+***
+
+The archive catalogued the journal in 1971 under Local Interest, and the accession card, in the curator's neat hand, adds a final note the sherry may explain:
+
+Keeper Roe visited the archive once, in 1973, an old man, and asked only one question: whether the clock in the tower had been adjusted in his absence.
+
+Told it had not, he nodded, thanked us, and walked — four minutes slow, the ferryman swore — back down to the water.`}]},
+{
+  id:'salt-and-signals', title:'Salt & Signals', author:'Amaya Rios', genre:'Romance',
+  tags:['summer','radio','coastal','healing'], warnings:[], fin:true,
+  reads:58902, fins:49877, born:Date.now()-864e5*90,
+  cover:{bg:'#5A2E24',motif:'sunwave'},
+  blurb:'Tegan Voss moves to Driftwood Sound to fix a failing radio station and accidentally becomes the voice everyone on the coast falls asleep to. A warm, salty story about broadcasting your way back to yourself.',
+  codex:[
+    {id:'sx1',n:'Tegan Voss',kind:'Character',rv:0,info:'A city radio producer sent to fix a failing coastal station, who stays. Owns one good blazer and eleven sweaters she never wears.'},
+    {id:'sx2',n:'Driftwood Sound',kind:'Place',rv:0,info:'A narrow sea-channel town where the radio signal bounces off the cliffs and comes back warmer. Station KDSN broadcasts from a bait shop annex.'},
+    {id:'sx3',n:'the late ferry',kind:'Lore',rv:1,info:'Driftwood Sound\'s last ferry, 11:40 p.m., famous for leaving whenever it is ready. Its skipper radios KDSN each night to ask for one song to cross by.'},
+  ],
+  chapters:[
+  {t:'Fix the Station, They Said',status:'pub',publishAt:null,history:[],x:`Fix the station, they said. Six weeks, they said. KDSN has one working transmitter and zero working purpose, and you, Tegan Voss, are the kind of producer who turns dying stations into line items that get approved.
+
+The station broadcasts from the annex of a bait shop, which tells you most of what you need to know. The rest you learn from the woman who runs the bait shop, who is also, at 6 a.m. and 10 p.m., the voice of KDSN, and who introduces the weather like this:
+
+"Good morning, Driftwood Sound. Fog until nine, then the fog decides what it wants to be. Radio's on. You're on. Coffee's in the back if you're the type to come down."
+
+Nobody comes down. The town listens from kitchens and boats and the porch of the hardware store, and the signal bounces off the cliffs and comes back warmer, and Tegan — who has eleven sweaters and one good blazer and a spreadsheet for turning things into line items — sits in the annex for the entire 6 a.m. show on her first day, and forgets to take a single note.`},
+  {t:'The Late Ferry Calls',status:'pub',publishAt:null,history:[],x:`At 11:40 p.m., give or take the tide, the late ferry calls the station.
+
+This is the tradition of Driftwood Sound: the skipper of the last ferry radios KDSN and asks for one song to cross the narrow water by, and whoever is on air picks it, and the whole town — half of them still awake — hears the choice and knows who is crossing and why, because the song is never random.
+
+The bait-shop woman lets Tegan take the call on her third night, which is how Tegan learns the other thing about this town: the request line has a story attached to every number.
+
+The skipper asks for something for "a man going the long way home." Tegan, who has read the town's liner notes exactly nowhere, picks a song about harbours at random.
+
+The phone rings in the annex before the song ends. Not the request line. The bait shop's landline, old and shell-pink.
+
+"You picked his widow's favourite," says the woman who runs the bait shop. "He was going the long way home from her plot. Correct song. Do it again tomorrow, and pick on purpose."
+
+***
+
+Tegan stays past her six weeks. She tells the office it's for the transmitter.
+
+The transmitter, which she has fixed twice by then, hums in the corner like it knows.`},
+  {t:'On Purpose',status:'pub',publishAt:null,history:[],x:`By August, Tegan is the 6 a.m. and the 10 p.m., and the bait-shop woman has moved to afternoons, and the cliffs bounce the signal back warmer every night, and the late ferry calls at 11:40, give or take the tide, and Tegan picks on purpose.
+
+On purpose turns out to be the whole job. She keeps a notebook now — not a spreadsheet, a notebook — of the coast's stories, cross-referenced against songs, and when the skipper radios "something for the mussels coming in early," she knows, and the town knows she knows, and the knowing is the signal.
+
+***
+
+Her old office calls in September. The line item got approved, they say. Bigger market, real budget, her name on the door.
+
+Tegan looks at the annex — the shell-pink phone, the bait fridge humming two keys flat, the notebook, the fog deciding what it wants to be — and asks the only question that has ever gotten her a truthful answer out of a spreadsheet:
+
+What would she be turning this into a line item for?
+
+***
+
+"Fix the station," they said.
+
+"Station's fixed," she tells them, on the last ferry, going the short way home, one song out, the signal bouncing off the cliffs and coming back warmer. "You should hear it."`}]},
+{
+  id:'moth-light-last-bus', title:'Moth Light, Last Bus', author:'June Araya', genre:'Slice of Life',
+  tags:['quiet','city','interconnected','cozy'], warnings:[], fin:true,
+  reads:33455, fins:30010, born:Date.now()-864e5*120,
+  cover:{bg:'#46243C',motif:'fadedots'},
+  blurb:'Five passengers on the 11:58 route 9, a bus driver who hums, and one moth at the terminal light. Little connected stories about the hour when the city forgives everyone.',
+  codex:[
+    {id:'mx1',n:'the 11:58 route 9',kind:'Place',rv:0,info:'The last bus of the night. Its driver hums. Its timetable is a suggestion the city made once, years ago, that everyone politely agreed to ignore.'},
+  ],
+  chapters:[
+  {t:'The Hour the City Forgives',status:'pub',publishAt:null,history:[],x:`The 11:58 route 9 is never on time, and this is a mercy, because the people on it are rarely on time either.
+
+There is the florist going home with one wrong bouquet — the order cancelled, the roses too personal to resell — who holds it in her lap like a sleeping animal. There is the man from the night kitchen who smells permanently of bread and carries his mother's shopping list in a jacket he has washed so often the list is legible only to him. There is the teenager rehearsing an apology into her sleeve, and the nurse just off, and the driver, who hums.
+
+The moth gets on at Kettle Street. It comes in under the fluorescents and settles at the terminal light like it has paid.
+
+***
+
+The florist gives the wrong bouquet away at her stop, to the rehearsing teenager, no card, no explanation, because the hour forgives everyone and some mistakes are better worn than returned.
+
+The bread man hums along with the driver, one bar behind, and between them they produce the only duet either has sung in years.
+
+The nurse sleeps the sleep of the registered.
+
+And the moth rides the light to the depot, where at 12:34 the driver — last one off, always — stands in the door and lets it out into the warm dark, and watches it climb toward whatever the city keeps lit for the ones who come in late.`},
+  {t:'Depot, 12:34',status:'pub',publishAt:null,history:[],x:`The depot at 12:34 is a country of one. The driver — Nesta, twenty-nine years on route 9, twenty-nine years of hums — parks, wipes the wheel, and checks the lost property, which tonight is: one glove, a good one; one grocery list, illegible; one bouquet receipt, nameless.
+
+She logs them all. This is the part nobody sees, the keeping, and she does it the way her mother taught her to close a till: everything counted, nothing resented.
+
+***
+
+The glove's owner comes at dawn. Nesta knows her — the florist — and the glove is the left of a pair, and the florist, who gave a bouquet to a stranger's apology, receives her own small mercy back and stands in the depot doorway blinking at it.
+
+"It was on the bus," Nesta says. "12:34. You were asleep."
+
+"I don't sleep on buses," says the florist, who slept on the bus.
+
+Outside, the first bus of the morning pulls in — route 9, on time, full of people who look like they have been forgiven for something — and the two women stand a moment in the hinge of the day, the keeping and the kept, while the terminal light, with no moth to hold, goes on burning anyway, in case.`}]},
+{
+  id:'the-moonbone-choir', title:'The Moonbone Choir', author:'Halvard Dunn', genre:'Fantasy',
+  tags:['folk','music','winter','bittersweet'], warnings:['grief'], fin:false,
+  reads:45120, fins:21833, born:Date.now()-864e5*25,
+  cover:{bg:'#46243C',motif:'moonbone'},
+  blurb:'In the White Fen, grief is sung to sleep once a generation — by a choir assembled from nothing but the named and the missing, around an instrument older than the instrument it is made from.',
+  codex:[
+    {id:'ox1',n:'the moonbone',kind:'Lore',rv:0,info:'A curved white reed found once a generation in the fen ice. It is not bone from any animal anyone can name. Held like a horn, it remembers the voices it has been given.'},
+    {id:'ox2',n:'Sister Aune',kind:'Character',rv:1,info:'The fen\'s lay-healer and the only living person who has heard the last choir, as a child, from under a blanket she was told was for keeping warm.'},
+    {id:'ox3',n:'the White Fen',kind:'Place',rv:1,info:'A freezing marsh that keeps what falls into it. Drowned roads, lost bells, and — the fensworn say — names. You do not visit the White Fen. You attend it.'},
+  ],
+  chapters:[
+  {t:'What the Ice Gives Up',status:'pub',publishAt:null,history:[],x:`The moonbone comes up with the ice, the way everything in the White Fen comes up with the ice — slowly, and to someone specific.
+
+This year it came up under the boots of a girl named Pell, who was crossing at dawn with milk and a grudge, and it sang one note when she stepped on it: a note that did not belong to her, in a voice that had, unmistakably, been somebody's.
+
+She carried it to the village wrapped in her shawl, the way you carry a foundling, and the elders looked at it the way you look at weather.
+
+***
+
+"It's early," said Sister Aune.
+
+She had heard the last choir fifty-one years ago, from under a blanket, aged nine, told the blanket was for warmth. It was not for warmth. It was so the children of the village would not see the faces the singing gave the night, and Aune remembered every note and none of the faces, which she had decided, over half a century, was itself the mercy the blanket was for.
+
+The moonbone, on the elder's table, sang its one borrowed note again whenever the fire cracked — as if answering.
+
+"Early how?" asked Pell, who was fifteen and had never seen a choir.
+
+"Someone has died recently," said Aune, "and the fen has noticed. The question is who we send, and the second question, which nobody ever wants to hear, is what the bone wants in return."`},
+  {t:'The Named and the Missing',status:'pub',publishAt:null,history:[],x:`The rule of the choir is simple and brutal: it is assembled from the named and the missing.
+
+You sing to the fen the name of the person it has kept, and the bone — which remembers voices the way reeds remember wind — gives each name back in the voice it went in with. The named. And the missing: anyone in the village who has lost someone and has not yet said the name out loud, because the choir is not for the dead. It has never been for the dead.
+
+It is for the ones still breathing, who have been carrying a name around like a stone in the boot, and who need, once a generation, to hear it walk off without them.
+
+***
+
+Aune was the first named. She had not said her sister's name aloud in fifty-one years and it came out of her at the first attempt in her sister's own voice, aged nine, mid-laugh, and the village heard it and the fen heard it and Aune heard it from the outside for the first time in her life and sat down hard in the snow.
+
+Pell went next, because the milk girl always goes next — you learn the order of things when you carry the bone — and the name she gave the fen was her brother's, drowned last spring, and the bone sang it back in his voice, annoyed, seventeen, mid-complaint about the cold.
+
+The village wept in the manner of villages: silently, with their whole bodies.
+
+The bone, warm now from being held, waited.`},
+  {t:'What the Bone Wants',status:'pub',publishAt:null,history:[],x:`Here is what the bone wants, which Aune alone guessed, because Aune alone had been under the blanket:
+
+It wants to be returned.
+
+Not kept. Not enshrined. The moonbone is not an instrument, whatever the mainland professors call it in their papers. It is a message, held in ice until a village needs it, and its instruction is ancient and total: when the choir is sung and the names are walked off, the bone goes back into the fen — carried out at dawn by the youngest of the named and the missing, and given to the water under the ice, to keep, and to warm, until the next keeping.
+
+***
+
+Pell carried it out at dawn. At the black line where the ice ran thin over the deep channel, she knelt, and said her brother's name once more — her own voice this time, steady, hers — and lowered the bone into the water.
+
+The fen took it the way the fen takes everything: gently, and to someone specific.
+
+Walking back, cold to the bone in the honest way, Pell heard — faint, from under her boots, all across the fen — the choir. Not one note. All of them. Every name it had ever been given, singing softly under the ice like a village keeping its own lamp lit.
+
+She did not look at the faces. She had not been told to, and did not need to be.
+
+The blanket, she understood at last, had always been for warmth. It was just that nobody, until that morning, had known whose.`}]},
+{
+  id:'nine-winters', title:'Nine Winters', author:'Sigrid Halloran', genre:'Historical',
+  tags:['saga','family','war-aftermath','letters'], warnings:['war','loss'], fin:false,
+  reads:89001, fins:30995, born:Date.now()-864e5*15,
+  cover:{bg:'#4A3A1E',motif:'band'},
+  blurb:'For nine winters after the armistice, Edda Halloran wrote letters to every family her farm had sheltered, asking one question. The ninth winter, someone finally answered it honestly.',
+  codex:[
+    {id:'nx1',n:'Edda Halloran',kind:'Character',rv:0,info:'Kept the Halloran farm through the war years with a ledger of everyone she fed and no theory about why. Believes debts outlive borders.'},
+    {id:'nx2',n:'the long winter',kind:'Lore',rv:1,info:'The third winter of the war, when the roads closed and the farm fed forty-one people it was not asked to. The ledger from that winter survives; most of the people do too, elsewhere.'},
+  ],
+  chapters:[
+  {t:'A Ledger of Forty-One',status:'pub',publishAt:null,history:[],x:`The Halloran farm ledger for the third winter of the war lists forty-one names, and beside each name, in Edda Halloran's upright hand, a tally of meals: not debts — meals. Bread at dawn, stew at dusk, milk for the children, all of it counted in the only currency she trusted, which was kept, and given.
+
+Forty-one people passed through that winter. The roads closed behind the first snow and the farm ate its seed corn and its name-days and, in February, its last fat pig, and fed, in no order of merit: deserters, a schoolteacher, a wounded soldier from the other army, two nuns, eleven children, and a man who arrived speaking no language anyone knew and stayed four months, silent, repairing every roof on the place.
+
+***
+
+Nine winters after the armistice, Edda — widowed, straight-backed, sixty-one — began writing to every one of the forty-one whose address the world had not erased.
+
+The letter was one sentence long:
+
+You ate at my table in the long winter; I am writing to ask if you are warm now.
+
+She asked nothing else. She did not ask for money, or visits, or gratitude, which she counted among the heavier currencies. She asked if they were warm now, because in the third winter none of them had been, and she had a theory she kept out of the ledger: that the asking was the point, and that a debt outlives its borders only if somebody keeps asking after the debtors.
+
+Eight winters of letters came back: warm, thank you, warm, warm, a postcard, silence, silence, silence.`},
+  {t:'The Ninth Winter',status:'pub',publishAt:null,history:[],x:`In the ninth winter, the man who spoke no language answered.
+
+He was not silent anymore — the war had taken his hearing years before he arrived at the farm, which was why he had never spoken; he had heard nothing to answer, all those months of roofs and repairs, and had repaired anyway.
+
+His letter came in his own hand, careful as joinery, in a language the postmistress could not name, with a second sheet beneath it, and the second sheet was a drawing: the Halloran farm, every roof he had fixed, drawn in the grey pencil of a man who remembers buildings the way other men remember songs.
+
+Beneath the drawing, translated for him by a neighbour, he had written the answer to Edda's one sentence, the honest one, the one eight winters of letters had circled without landing:
+
+No. We are not warm now. None of us who were there are ever entirely warm now. But we are warm in the place the warmth is kept, which is your table, which I remember roof by roof, and which I have spent nine winters repairing in every house I pass, because I was fed, and the fed owe the feeders a whole winter each, and I am still paying.
+
+***
+
+Edda read the letter at the kitchen table, in the kitchen he had re-roofed, and then she did what she had done every winter since the war: she opened the ledger, and beside a name, forty years late, she wrote the tally complete.`},
+  {t:'Roof by Roof',status:'pub',publishAt:null,history:[],x:`He came in the spring of the tenth year, unannounced, with his neighbour's daughter to sign for him and a bag of tools that had outlived three countries.
+
+He was seventy. He looked at the farm the way you look at a face in a crowd you have been finding for decades, and then — before greetings, before tea — he walked the roofline, tapping, listening, a man taking attendance in slate and straw.
+
+Two roofs sang true. One had a hollow spot over the kitchen, and he was up there until dark with Edda's ladder and her stubbornness underneath him, and when he came down his hands were shaking and his face was full of something that needed no language at all, and Edda set the table for two, and then, on a hunch, for one more.
+
+***
+
+He stayed the summer. The village learned his name — Tomas — and the children learned his signs, and by harvest the farmhouse had a new chimney drawing true and the ledger had a new page, kept in both their hands.
+
+In the autumn he wrote one last entry, translated by the daughter, and Edda copied it into the ledger in her upright script, where it stands as the record of the whole account, nine winters closed:
+
+A debt of a winter is paid in winters. Thank you for the ninth. I am warm now — as warm as we get, which is: in company, under a roof I can hear sing, at a table where the tally was never of what I owed, but only of what I ate, and of what I was given, which were, all that winter, the same thing.`}]}
+];
+</script>
+<script>
+/* ================= seed social data ================= */
+const CMT_SEEDS={
+ 'six-minutes-after:0':[
+  {id:'c1',u:'June Lark',ts:Date.now()-864e5*3,likes:112,x:'"lateness was a kind of punctuality" — I had to put the phone down and sit with that for a while. What an opening.',re:[
+    {id:'c1r1',u:'Moss Fenwick',ts:Date.now()-864e5*2,likes:31,x:'Same. This town treats time like a shared wound and I am not ready.'}]},
+  {id:'c2',u:'A. Okonkwo',ts:Date.now()-864e5*2,likes:64,x:'The letter behind the clock face… Verna, you cannot leave us with "you already know who to blame." (You can. Please do.)',re:[]},
+ ],
+ 'teeth-of-the-hum:1':[
+  {id:'c3',u:'grayharbor_kid',ts:Date.now()-864e5*5,likes:87,x:'"It got the cadence right and the teeth wrong" is the single scariest sentence I have read on here. Chapter 2 better not exist. I need it immediately.',re:[
+    {id:'c3r1',u:'Ossian Gray',ts:Date.now()-864e5*4,likes:45,x:'It exists. It got worse.'}]},
+ ],
+ 'cartographers-daughter:1':[
+  {id:'c4',u:'Ines Marchetti',ts:Date.now()-864e5*4,likes:143,x:'The map drifting off its nail being described like a dog that has decided the house is acceptable — I would follow this narrator anywhere.',re:[]},
+  {id:'c5',u:'Bram D.',ts:Date.now()-864e5*3,likes:58,x:'Brine paying the debt IN ADVANCE is such good characterization. Never trust a captain who pays early.',re:[
+    {id:'c5r1',u:'E. M. Solano',ts:Date.now()-864e5*3,likes:39,x:'Chapter 4 will agree with you in a way that should worry you.'}]},
+ ],
+ 'perigee:2':[
+  {id:'c6',u:'sputnik_kid',ts:Date.now()-864e5*10,likes:201,x:'"eleven minutes, held in trust" — finished this at 1 a.m. and texted three people about torque tables. A perfect little orbit of a story.',re:[]},
+ ],
+};
+const PCMT_SEEDS={
+ 'six-minutes-after:0:2':[{id:'p1',u:'Moss Fenwick',ts:Date.now()-864e5*2,likes:19,x:'The detail about the children growing up believing lateness was punctuality does SO much worldbuilding in one line.'}],
+ 'six-minutes-after:0:7':[{id:'p2',u:'Harriet Bly',ts:Date.now()-864e5*1,likes:11,x:'"the catching weight of it like a hand willing to be held" — funeral grief in eight words.'}],
+ 'cartographers-daughter:0:4':[{id:'p3',u:'Ines Marchetti',ts:Date.now()-864e5*4,likes:26,x:'A truthful map as a wound in the sea. I want this on my wall.'}],
+ 'cartographers-daughter:2:6':[{id:'p4',u:'Bram D.',ts:Date.now()-864e5*2,likes:14,x:'"the half was the ship\'s cat, who drew pay in sardines" — instantly my favorite character.'}],
+ 'teeth-of-the-hum:0:6':[{id:'p5',u:'grayharbor_kid',ts:Date.now()-864e5*5,likes:22,x:'"It rang in my teeth." Okay. Okay. I am going to be normal about this. I am not going to be normal about this.'}],
+ 'perigee:0:3':[{id:'p6',u:'sputnik_kid',ts:Date.now()-864e5*10,likes:17,x:'Logs written like letters because no one ever said they weren\'t. Absolutely devastating framing, no notes.'}],
+};
+const POLLS={
+ 'six-minutes-after:0':{q:'What pulled you through the door of chapter one?',opts:['The clock','The letter','Iris herself','I still don\'t know'],base:[214,167,98,61]},
+ 'teeth-of-the-hum:1':{q:'The rounder, smaller handwriting — whose is it?',opts:['The Hum\'s new voice','A person from the transmitter room','Marren, writing to himself','Something older than the station'],base:[322,147,98,66]},
+ 'cartographers-daughter:1':{q:'The new island was drawn in her mother\'s hand. What does that mean?',opts:['The sea kept her map and is finishing it','Her mother is alive out there','The map is the mother, in a way','I\'m not ready to guess'],base:[189,240,156,88]},
+};
+/* ================= router & chrome ================= */
+let QC={sid:null,ch:0,theme:'paper'};
+let READER_SESSION=null;
+function nav(where){location.hash=where}
+function route(){
+  sweepScheduled();
+  const h=(location.hash||'#/').replace(/^#\/?/,'').split('/');
+  const [a,b,c]=h;
+  $('#nav').querySelectorAll('a').forEach(x=>x.classList.toggle('on',x.dataset.n===(a||'home')));
+  try{PCD&&PCD.close()}catch(e){} if(typeof closeRPanels==='function')closeRPanels(); window.scrollTo(0,0);
+  if(!a)renderHome();
+  else if(a==='browse')renderBrowse();
+  else if(a==='story'&&b)renderStory(b);
+  else if(a==='read'&&b!==undefined)renderReader(b,parseInt(c||'0',10));
+  else if(a==='library')renderLibrary();
+  else if(a==='studio'&&b&&c!==undefined)renderStudioChapter(b,parseInt(c,10));
+  else if(a==='studio'&&b)renderStudioStory(b);
+  else if(a==='studio')renderStudio();
+  else renderHome();
+  refreshIcons();
+}
+function renderTright(){
+  const st=streakStats();
+  $('#tright').innerHTML=`
+   <span class="chip" title="Reading streak">${icon('flame')}${st.cur||0}d</span>
+   <button class="ibtn" onclick="openSync()" title="Sync & backup">${icon(Cloud.sb?'cloud-upload':'cloud-off')}</button>
+   <a class="ibtn" href="#/studio" title="Your studio">${icon('pen-line')}</a>`;
+  refreshIcons();
+}
+/* ================= home ================= */
+function renderHome(){
+  const cont=Object.entries(PROG).map(([sid,chs])=>({sid,ch:Object.entries(chs).filter(([,v])=>v.p>0&&!v.done).sort((x,y)=>y[1].ts-x[1].ts)[0]})).filter(x=>x.ch&&getStory(x.sid)).slice(0,4);
+  const picks=[...STORIES.filter(vis),...US().filter(vis)].sort((a,b)=>score(b)-score(a)).slice(0,6);
+  const badges=myBadges().map(id=>BADGES.find(x=>x.id===id)).filter(Boolean);
+  $('#app').innerHTML=`
+  <section class="hero">
+    <svg class="lamp" viewBox="0 0 300 300">${MOTIFS.beam('#C9A86A',.5)}</svg>
+    <div class="kicker">THE MIDNIGHT READING ROOM</div>
+    <h1>Stories read slow, <em>written later.</em></h1>
+    <p>Fablefold is a small, warm shelf of serials — ambient sound, margin notes, completion-honest charts, and a writing desk with a proper lamp. No algorithm but the finish line.</p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+      <a class="btn solid" href="#/browse">${icon('compass')}Browse the shelf</a>
+      <a class="btn ghost dark" href="#/studio">${icon('pen-line')}Open your studio</a>
+    </div>
+  </section>
+  ${cont.length?`<div class="railh">${icon('bookmark')}<h2>Pick up where you left off</h2><a href="#/library">Your library →</a></div>
+  <div class="grid g2" style="margin-bottom:26px">${cont.map(({sid,ch})=>{const s=getStory(sid),c=s.chapters[ch[0]];return `
+    <a class="librow" href="#/read/${sid}/${ch[0]}">
+      <div class="cov" style="width:44px">${coverSVG(s)}</div>
+      <div class="t"><b>${esc(s.title)}</b><span class="small muted">${esc(c.t)}</span></div>
+      <div class="pr"><div class="progress"><b style="width:${Math.round(ch[1].p*100)}%"></b></div>
+      <span class="small muted">${Math.round(ch[1].p*100)}%</span></div>
+    </a>`}).join('')}</div>`:''}
+  <div class="railh">${icon('sparkles')}<h2>Shelf of the season</h2><a href="#/browse">All stories →</a></div>
+  <div class="grid g3">${picks.map(s=>storyCard(s)).join('')}</div>
+  ${badges.length?`<div class="railh">${icon('award')}<h2>Your badges</h2><a href="#/library">Badge shelf →</a></div>
+  <div class="badges">${badges.map(b=>`<div class="bdg">${icon(b.ic)}<div><b>${b.n}</b><span class="small muted">${b.d}</span></div></div>`).join('')}</div>`:''}`;
+}
+function storyCard(s){
+  const done=Object.values(PROG[s.id]||{}).filter(v=>v.done).length;
+  return `<a class="scard" href="#/story/${s.id}">
+    <div class="cov">${coverSVG(s)}</div>
+    <h3>${esc(s.title)}</h3>
+    <div class="meta">
+      <span class="gtag">${esc(s.genre)}</span>
+      ${s.fin?'<span class="fbadge">'+icon('check-circle-2')+'Complete</span>':''}
+      <span>${icon('eye')}${(s.reads||0).toLocaleString()}</span>
+      <span title="Completion rate">${icon('flag')}${finRate(s)}%</span>
+    </div>
+    ${done?`<div class="progress"><b style="width:${Math.round(100*done/s.chapters.length)}%"></b></div>`:''}
+  </a>`;
+}
+/* ================= browse ================= */
+let BR={g:'All',q:'',sort:'smart'};
+const ALL_TAGS=[...new Set(STORIES.flatMap(s=>s.tags))].sort();
+function renderBrowse(){
+  const q=BR.q.toLowerCase();
+  let list=[...STORIES,...US()].filter(vis)
+    .filter(s=>BR.g==='All'||s.genre===BR.g)
+    .filter(s=>!q||s.title.toLowerCase().includes(q)||s.author.toLowerCase().includes(q)||s.tags.some(t=>t.includes(q)));
+  if(BR.sort==='hot')list.sort((a,b)=>b.reads-a.reads);
+  else if(BR.sort==='fin')list.sort((a,b)=>finRate(b)-finRate(a));
+  else if(BR.sort==='new')list.sort((a,b)=>(b.born||0)-(a.born||0));
+  else list.sort((a,b)=>score(b)-score(a));
+  $('#app').innerHTML=`
+  <div class="pagehead"><div>
+    <div class="kicker">THE SHELF</div><h1>Browse</h1>
+    <p>Sort by the finish line — Fablefold ranks by how many readers actually see the last page, not how loud the first one shouts.</p>
+  </div></div>
+  <div class="filters">
+    <div class="bsort">
+      <input id="bq" placeholder="Search titles, authors, tags…" value="${esc(BR.q)}" style="max-width:320px">
+      <select id="bsort"><option value="smart"${BR.sort==='smart'?' selected':''}>Smart shelf</option><option value="hot"${BR.sort==='hot'?' selected':''}>Most read</option><option value="fin"${BR.sort==='fin'?' selected':''}>Best completion</option><option value="new"${BR.sort==='new'?' selected':''}>Freshest</option></select>
+    </div>
+    <div class="pills" id="gpills"><button class="pill${BR.g==='All'?' on':''}" data-g="All">All genres</button>${[...new Set(STORIES.map(s=>s.genre))].map(g=>`<button class="pill${BR.g===g?' on':''}" data-g="${g}">${g}</button>`).join('')}</div>
+    <div class="tagrow">${ALL_TAGS.map(t=>`<button class="tagb" data-t="${t}">${t}</button>`).join('')}</div>
+    ${PREFS.muted.length?`<div class="mutewrap">${icon('eye-off')}<span class="small" style="color:#D89A82">Hidden tags:</span>${PREFS.muted.map(t=>`<span class="tagb">${t}<button class="x" onclick="unmuteTag('${esc(t)}')" title="Unmute">✕</button></span>`).join('')}</div>`:''}
+  </div>
+  <div class="grid g3" id="bgrid">${list.map(s=>storyCard(s)).join('')||'<p class="muted">Nothing on this shelf — try clearing the filters, or check your muted tags above.</p>'}</div>`;
+  $('#bq').oninput=e=>{BR.q=e.target.value;const el=$('#bgrid');BR_renderGridInto(el)};
+  $('#bsort').onchange=e=>{BR.sort=e.target.value;route()};
+  $$('#gpills .pill').forEach(p=>p.onclick=()=>{BR.g=p.dataset.g;route()});
+  $$('.tagb[data-t]').forEach(t=>t.onclick=()=>muteTag(t.dataset.t));
+}
+function BR_renderGridInto(el){const q=BR.q.toLowerCase();
+  let list=[...STORIES,...US()].filter(vis).filter(s=>BR.g==='All'||s.genre===BR.g).filter(s=>!q||s.title.toLowerCase().includes(q)||s.author.toLowerCase().includes(q)||s.tags.some(t=>t.includes(q)));
+  if(BR.sort==='hot')list.sort((a,b)=>b.reads-a.reads);else if(BR.sort==='fin')list.sort((a,b)=>finRate(b)-finRate(a));else if(BR.sort==='new')list.sort((a,b)=>(b.born||0)-(a.born||0));else list.sort((a,b)=>score(b)-score(a));
+  el.innerHTML=list.map(s=>storyCard(s)).join('')||'<p class="muted">Nothing matches that search.</p>';refreshIcons()}
+</script>
+<script>
+/* ================= story page ================= */
+function renderStory(id){
+  const s=getStory(id);
+  if(!s){toast('Story not found');nav('#/browse');return}
+  const maxRead=Math.max(-1,...Object.entries(PROG[s.id]||{}).filter(([,v])=>v.done).map(([ch])=>+ch));
+  const started=Object.values(PROG[s.id]||{}).some(v=>v.p>0);
+  const w=s.chapters.reduce((a,c)=>a+words(c.x),0);
+  $('#app').innerHTML=`
+  <p><a href="#/browse" class="small" style="color:var(--gold)">← Back to the shelf</a></p>
+  <div class="storyhero" style="margin-top:14px">
+    <div class="cov">${coverSVG(s)}</div>
+    <div>
+      <h1 class="stitle">${esc(s.title)}</h1>
+      <div class="sauthor">by ${esc(s.author)} · ${esc(s.genre)} · ${s.chapters.length} chapters · ${s.fin?'a completed tale':`ongoing (${s.chapters.filter(c=>c.status==='pub').length} live)`}</div>
+      <p class="sblurb">${esc(s.blurb)}</p>
+      <div class="tagrow" style="margin-top:.8rem">
+        ${(s.tags||[]).map(t=>`<span class="tagb">${t}<button class="x" onclick="muteTag('${esc(t)}')" title="Mute this tag">✕</button></span>`).join('')}
+      </div>
+      ${(s.warnings||[]).length?`<div class="warncard">${icon('alert-triangle')}<div><b>Content notes:</b> ${esc(s.warnings.join(' · '))}</div></div>`:''}
+      <div class="statsrow">
+        <div class="stat"><b>${(s.reads||0).toLocaleString()}</b><span>reads</span></div>
+        <div class="stat"><b>${((s.fins||0)+(UFINS[s.id]||0)).toLocaleString()}</b><span>fins</span></div>
+        <div class="stat"><b>${finRate(s)}%</b><span>finish rate</span></div>
+        <div class="stat"><b>≈${readMin(w,PREFS.wpm)}m</b><span>total read</span></div>
+      </div>
+      <div class="actions">
+        <a class="btn green" href="#/read/${s.id}/${started?firstUnread(s):0}">${icon('book-open')}${started?'Continue reading':'Start reading'}</a>
+        <button class="btn ghost" onclick="toggleLib('${s.id}')">${icon(LIB[s.id]?'bookmark-check':'bookmark-plus')}${LIB[s.id]?'In library':'Save to library'}</button>
+        <button class="btn ghost" onclick="openQuoteCard('${s.id}')">${icon('quote')}Share a quote</button>
+        <button class="btn ghost" onclick="openCodex('${s.id}')">${icon('globe-2')}World (${s.codex?.length||0})</button>
+        ${s.mine?`<a class="btn ghost" href="#/studio/${s.id}">${icon('pen-line')}Edit in Studio</a>`:''}
+      </div>
+    </div>
+  </div>
+  <div class="chaplist sheet">
+    ${s.chapters.map((c,i)=>{
+      const cw=words(c.x),pub=c.status==='pub'||(c.status==='scheduled'&&c.publishAt&&new Date(c.publishAt)<=new Date())||s.mine;
+      const st=PROG[s.id]?.[i]?.done;
+      return `<a class="chaprow${pub?'':' dim'}" href="#/read/${s.id}/${i}">
+        <span class="num">${i+1}</span>
+        <span class="t">${esc(c.t)}</span>
+        ${!s.mine&&c.status!=='pub'?`<span class="st ${c.status}">${c.status==='scheduled'&&c.publishAt?'publishes '+new Date(c.publishAt).toLocaleDateString():c.status}</span>`:''}
+        ${s.mine&&c.status!=='pub'?`<span class="st ${c.status}">${c.status}</span>`:''}
+        <span class="small muted">${cw?`≈${readMin(cw,PREFS.wpm)}m`:'—'}</span>
+        ${st?icon('check-circle-2'):''}
+      </a>`}).join('')}
+  </div>
+  ${s.mine?`<p class="small muted" style="margin-top:10px">Draft and scheduled rows are visible only to you.</p>`:''}`;
+  function firstUnread(st){const p=PROG[st.id]||{};for(let i=0;i<st.chapters.length;i++){if(!p[i]?.done&&st.chapters[i].status==='pub')return i}return 0}
+}
+function toggleLib(sid){
+  if(LIB[sid]){delete LIB[sid];toast('Removed from your library')}
+  else{LIB[sid]=Date.now();Cloud.set('lib',LIB);toast('Saved to your library','good','bookmark-plus');if(Object.keys(LIB).length>=5)award('archivist')}
+  Cloud.set('lib',LIB);route();
+}
+/* codex — spoiler-safe: entries reveal per chapter */
+function openCodex(sid,upto){
+  const s=getStory(sid);const cur=upto===undefined?99:upto;
+  $('#modalbox').innerHTML=`<h2>${icon('globe-2')}The world of ${esc(s.title)}<button class="ibtn close" onclick="closeModal()">${icon('x')}</button></h2>
+  <p class="small muted" style="margin-bottom:1rem">Entries stay locked until the chapter where they first matter — read on, or re-read freely.</p>
+  ${(s.codex||[]).map(e=>{
+    const open=e.rv<=cur;
+    return `<div class="cmt" style="background:var(--paper2)">
+      <div class="who"><span class="av">${esc(initials(e.n))}</span><b>${open?esc(e.n):'— locked entry —'}</b>
+      <span class="tm">${esc(e.kind)} · reveals in chapter ${e.rv+1}</span></div>
+      <div style="${open?'':'filter:blur(6px);user-select:none;pointer-events:none'}">${esc(e.info)}</div>
+    </div>`}).join('')}`;
+  openModal();
+}
+function openModal(){$('#modalveil').classList.add('open');refreshIcons()}
+function closeModal(){$('#modalveil').classList.remove('open')}
+$('#modalveil')&&0; // placeholder for init order safety
+/* ================= library ================= */
+function renderLibrary(){
+  const st=streakStats();
+  const reading=Object.entries(PROG).filter(([sid,chs])=>getStory(sid)&&Object.values(chs).some(v=>v.p>0&&!v.done));
+  const saved=Object.keys(LIB).filter(sid=>getStory(sid)&&!reading.some(([r])=>r===sid));
+  const finished=Object.entries(PROG).filter(([sid,chs])=>getStory(sid)&&st_chDone(chs,getStory(sid)));
+  const mine=US();
+  /* year shelf: 53 weeks ending today */
+  const cells=[];const end=new Date();
+  for(let i=364;i>=0;i--){const d=new Date(end);d.setDate(d.getDate()-i);const m=READLOG[dayKey(d)]||0;
+    cells.push(`<span class="cell ${m<=0?'':m<15?'l1':m<30?'l2':m<60?'l3':'l4'}" title="${dayKey(d)}: ${m} min"></span>`)}
+  const earned=myBadges();
+  $('#app').innerHTML=`
+  <div class="pagehead"><div>
+    <div class="kicker">YOUR READING ROOM</div><h1>Library</h1>
+    <p>Progress you can trust, streaks you can see, and badges for the quiet habits.</p>
+  </div></div>
+  <div class="statcards">
+    <div class="stat"><b>${st.cur}</b><span>day streak</span></div>
+    <div class="stat"><b>${st.long}</b><span>longest streak</span></div>
+    <div class="stat"><b>${st.total}m</b><span>read all-time</span></div>
+    <div class="stat"><b>${st.days}</b><span>days visited</span></div>
+  </div>
+  ${reading.length?`<div class="railh">${icon('book-open')}<h2>Reading now</h2></div>
+  <div class="grid g2" style="margin-bottom:22px">${reading.map(([sid,chs])=>{const s=getStory(sid),e=Object.entries(chs).filter(([,v])=>v.p>0&&!v.done).sort((a,b)=>b[1].ts-a[1].ts)[0];const c=s.chapters[e[0]];return `
+    <a class="librow" href="#/read/${sid}/${e[0]}"><div class="cov">${coverSVG(s)}</div>
+    <div class="t"><b>${esc(s.title)}</b><span class="small muted">${esc(c.t)}</span></div>
+    <div class="pr"><div class="progress"><b style="width:${Math.round(e[1].p*100)}%"></b></div><span class="small muted">${Math.round(e[1].p*100)}%</span></div></a>`}).join('')}</div>`:''}
+  ${saved.length?`<div class="railh">${icon('bookmark')}<h2>Saved for later</h2></div>
+  <div class="grid g2" style="margin-bottom:22px">${saved.map(sid=>{const s=getStory(sid);return `
+    <a class="librow" href="#/story/${sid}"><div class="cov">${coverSVG(s)}</div>
+    <div class="t"><b>${esc(s.title)}</b><span class="small muted">${esc(s.author)} · ${esc(s.genre)}</span></div>
+    <button class="btn ghost sm" onclick="event.preventDefault();toggleLib('${sid}')">${icon('x')}</button></a>`}).join('')}</div>`:''}
+  ${finished.length?`<div class="railh">${icon('flag')}<h2>Finished</h2></div>
+  <div class="grid g2" style="margin-bottom:22px">${finished.map(([sid])=>{const s=getStory(sid);return `
+    <a class="librow" href="#/story/${sid}"><div class="cov">${coverSVG(s)}</div>
+    <div class="t"><b>${esc(s.title)}</b><span class="small muted">${esc(s.author)}</span></div>${icon('check-circle-2')}</a>`}).join('')}</div>`:''}
+  ${mine.length?`<div class="railh">${icon('pen-line')}<h2>Your desk</h2><a href="#/studio">Studio →</a></div>
+  <div class="grid g2" style="margin-bottom:22px">${mine.map(s=>`
+    <a class="librow" href="#/studio/${s.id}"><div class="cov">${coverSVG(s)}</div>
+    <div class="t"><b>${esc(s.title)}${s.fin?' <span class="fbadge">Complete</span>':''}</b><span class="small muted">${s.chapters.length} chapters · your work</span></div></a>`).join('')}</div>`:''}
+  <div class="railh">${icon('flame')}<h2>Your year on Fablefold</h2></div>
+  <div class="sheet pad" style="margin-bottom:26px">
+    <div class="shelfgrid">${cells.join('')}</div>
+    <div class="small muted" style="margin-top:8px;display:flex;gap:6px;align-items:center">Less <span class="cell l1" style="display:inline-block"></span><span class="cell l2" style="display:inline-block"></span><span class="cell l3" style="display:inline-block"></span><span class="cell l4" style="display:inline-block"></span> More</div>
+  </div>
+  <div class="railh">${icon('award')}<h2>Badge shelf</h2></div>
+  <div class="badges">${BADGES.map(b=>`<div class="bdg ${earned.includes(b.id)?'':'locked'}">${icon(b.ic)}<div><b>${b.n}</b><span class="small muted">${b.d}</span></div></div>`).join('')}</div>`;
+}
+function st_chDone(chs,s){return s.chapters.every((c,i)=>c.status!=='pub'||chs[i]?.done)}
+</script>
+<script>
+/* ================= reader ================= */
+function renderReader(sid,ci){
+  const s=getStory(sid);
+  if(!s){toast('Story not found');nav('#/browse');return}
+  const c=s.chapters[ci];
+  if(!c){toast('That chapter doesn\'t exist');nav('#/story/'+sid);return}
+  const now=new Date();
+  const live=c.status==='pub'||(c.status==='scheduled'&&c.publishAt&&new Date(c.publishAt)<=now);
+  if(!live&&!s.mine){toast(c.status==='scheduled'&&c.publishAt?'Chapter not live yet — publishes '+new Date(c.publishAt).toLocaleString():'Chapter not published yet');nav('#/story/'+sid);return}
+  READER_SESSION={sid,ci,start:Date.now(),logged:0};
+  const cw=words(c.x);
+  const sess=(PROG[sid]||{})[ci]||{p:0,done:false};
+  const next=ci+1<s.chapters.length?ci+1:null;
+  const prev=ci>0?ci-1:null;
+  const paras=c.x.split(/\n{2,}/).map(p=>p.trim()).filter(Boolean);
+  const html=paras.map((p,pi)=>{
+    if(/^\*{1,3}$/.test(p)||p==='* * *')return `<div class="brk">❦</div>`;
+    const sens=p.split(/(?<=[.!?…»”])\s+/).map(sn=>`<span class="sen">${PREFS.bionic?bio(esc(sn)):esc(sn)}</span>`).join(' ');
+    const nCmt=pCount(sid,ci,pi);
+    return `<div class="para" data-pi="${pi}"><span class="pgut"><button onclick="PCD.open('${sid}',${ci},${pi})" title="Margin notes">${icon('message-circle')}${nCmt?`<span class="pc">${nCmt}</span>`:''}</button></span><p>${sens}</p></div>`;
+  }).join('');
+  $('#app').innerHTML=`
+  <div id="rbar"><div class="in">
+    <button class="ibtn" onclick="location.hash='#/story/${sid}'" title="Back to story">${icon('arrow-left')}</button>
+    <div class="rt"><b>${esc(s.title)}</b><span>${ci+1} of ${s.chapters.length} · ${esc(c.t)}</span></div>
+    <span id="rtime" title="Estimated from your personal WPM (≈${PREFS.wpm} wpm)">≈${Math.max(1,Math.round(cw/PREFS.wpm))}m left</span>
+    <button class="ibtn" id="ttbtn" onclick="TTS.toggle()" title="Read aloud (TTS)">${icon('volume-2')}</button>
+    <button class="ibtn" id="autobtn" onclick="Auto.toggle()" title="Auto-scroll">${icon('chevrons-down')}</button>
+    <button class="ibtn" id="rulbtn" onclick="Ruler.toggle()" title="Focus ruler">${icon('scaling')}</button>
+    <button class="ibtn" onclick="openQuoteCard('${sid}',${ci})" title="Quote card">${icon('quote')}</button>
+    <button class="ibtn" id="rsetbtn" title="Reading settings">${icon('settings-2')}</button>
+    <button class="ibtn" id="rlistbtn" title="Chapters">${icon('list')}</button>
+    <button class="ibtn" id="rambbtn" title="Ambient sound">${icon('cloud-rain')}</button>
+  </div><div id="rprog"><b></b></div></div>
+  <div id="articlewrap"><article class="read" data-theme="${PREFS.theme}" style="--fs:${PREFS.fs}px;--lh:${PREFS.lh}">
+    <div class="chapnum">Chapter ${ci+1}${s.fin?' · completed tale':''}</div>
+    <h1>${esc(c.t)}</h1>
+    <div class="rmeta"><span>${esc(s.author)}</span><span>≈${cw.toLocaleString()} words</span><span>${PREFS.bionic?'bionic on':''}</span></div>
+    <div id="rbody">${html||'<p class="muted">This chapter is empty so far.</p>'}</div>
+    ${s.mine?`<div class="warncard" style="margin-top:2rem">${icon('eye')}<div>You're reading your own draft. <a href="#/studio/${sid}/${ci}" style="text-decoration:underline;color:inherit">Edit in Studio →</a></div></div>`:''}
+  </article></div>
+  <div class="endmatter">
+    <div class="pcard" id="pollbox"></div>
+    <div class="pcard">
+      <h3>${icon('messages-square')}Chapter discussion</h3>
+      <div class="disc" id="cdisc"></div>
+    </div>
+    ${next!==null?`<a class="nextchap" href="#/read/${sid}/${next}"><span class="arr">${icon('arrow-right')}</span><span><b style="font-family:var(--serif)">Next: ${esc(s.chapters[next].t)}</b><br><span class="small muted">${s.chapters[next].status==='pub'||s.mine?'≈'+readMin(words(s.chapters[next].x),PREFS.wpm)+' min read':(s.chapters[next].status==='scheduled'&&s.chapters[next].publishAt?'Publishes '+new Date(s.chapters[next].publishAt).toLocaleString():'Not published yet')}</span></span></a>`
+    :`<div class="nextchap"><span class="arr">${icon('flag')}</span><span><b style="font-family:var(--serif)">${s.fin?'The end — and a completed one. Well walked.':'You\'ve reached the latest page.'}</b><br><span class="small muted">${s.fin?'Rate the tale with a quote card, or start it again from the shelf.':'Follow the story from its page to hear when the next chapter lands.'}</span></span>
+      <button class="btn ghost sm" onclick="openQuoteCard('${sid}',${ci})" style="margin-left:auto">${icon('quote')}Quote card</button></div>`}
+  </div>
+  <div class="rpanel" id="rset" hidden></div>
+  <div class="rpanel" id="rlist" hidden></div>
+  <div class="rpanel" id="ramb" hidden></div>`;
+  /* --- reader bar wiring (FIX: panels open/close mutually exclusively) --- */
+  const closePanels=()=>['#rset','#rlist','#ramb'].forEach(sel=>{const p=$(sel);if(p)p.hidden=true});
+  window.closeRPanels=closePanels;
+  function togglePanel(sel){const p=$(sel),wasOpen=!p.hidden;closePanels();p.hidden=wasOpen;if(!wasOpen)fillPanel(sel);refreshIcons()}
+  $('#rsetbtn').onclick=()=>togglePanel('#rset');
+  $('#rlistbtn').onclick=()=>togglePanel('#rlist');
+  $('#rambbtn').onclick=()=>togglePanel('#ramb');
+  /* --- codex spoiler-safe hover --- */
+  wrapCodex(sid,ci);
+  /* --- scroll: progress bar + remaining time + completion --- */
+  const art=$('article.read');const rbody=$('#rbody');
+  const paraEls=$$('#rbody .para');
+  let doneMarked=false;
+  function onScroll(){
+    const r=art.getBoundingClientRect();
+    const frac=Math.min(1,Math.max(0,(-r.top+60)/(r.height-innerHeight+120)));
+    $('#rprog').firstElementChild.style.width=(frac*100).toFixed(1)+'%';
+    const seenEls=paraEls.filter(el=>el.getBoundingClientRect().top<innerHeight*.55).length;
+    const leftWords=paraEls.slice(seenEls).reduce((a,el)=>a+words(el.innerText),0);
+    const mins=leftWords/PREFS.wpm;
+    $('#rtime').textContent=frac>=.98?'finished':mins<1?'<1m left':'≈'+Math.ceil(mins)+'m left';
+    if(frac>=.985&&!doneMarked)markDone();
+  }
+  window.addEventListener('scroll',onScroll,{passive:true});
+  function markDone(){
+    doneMarked=true;
+    PROG[sid]=PROG[sid]||{};PROG[sid][ci]={p:1,done:true,ts:Date.now()};Cloud.set('prog',PROG);
+    if(s.chapters[ci].status==='pub'){UFINS[sid]=(UFINS[sid]||0)+1;Cloud.set('ufins',UFINS);
+      const d=new Date().getHours();if(d>=0&&d<4)award('night-owl');award('first-light');
+      /* chapters finished today */
+      const todays=Object.values(PROG).flatMap(chs=>Object.values(chs)).filter(v=>v.done&&v.ts>new Date().setHours(0,0,0,0)).length;
+      if(todays>=3)award('marathon');
+      if(s.fin&&s.chapters.every((_,i)=>PROG[sid][i]?.done))award('finisher');
+      checkStreakBadge();
+    }
+    /* personal WPM auto-measure */
+    if(PREFS.wpmAuto&&cw>60){
+      const mins=(Date.now()-READER_SESSION.start)/60000;
+      if(mins>.25&&mins<45){const measured=cw/mins;PREFS.wpm=Math.round((PREFS.wpm*3+Math.min(900,measured))/4);savePrefs()}
+    }
+    toast('Chapter finished — see you in the next one','good','check-circle-2');
+    $('#rtime').textContent='finished';
+  }
+  /* flush reading minutes on leaving the reader */
+  const flush=()=>{if(!READER_SESSION)return;const m=Math.floor((Date.now()-READER_SESSION.start)/60000)-READER_SESSION.logged;if(m>0){bumpRead(m);READER_SESSION.logged+=m}checkStreakBadge()};
+  window.addEventListener('hashchange',flush,{once:true});
+  setInterval(()=>{if(READER_SESSION){const m=Math.floor((Date.now()-READER_SESSION.start)/60000)-READER_SESSION.logged;if(m>=1){bumpRead(m);READER_SESSION.logged+=m}}},30000);
+  renderPoll(sid,ci,c);renderDisc(sid,ci);
+  if(sess.p>0&&!sess.done){window.scrollTo(0,0)}
+  refreshIcons();
+}
+/* wrap codex names in visible paragraphs — only entries already revealed in this chapter */
+function wrapCodex(sid,ci){
+  const s=getStory(sid);if(!s?.codex)return;
+  const entries=s.codex.filter(e=>e.rv<=ci&&e.n);
+  if(!entries.length)return;
+  const tw=document.createTreeWalker($('#rbody'),NodeFilter.SHOW_TEXT,{
+    acceptNode:n=>n.parentElement.closest('.cx,script,style')?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT});
+  const nodes=[];while(tw.nextNode())nodes.push(tw.currentNode);
+  nodes.forEach(node=>{
+    let text=node.textContent,acc=null;
+    entries.forEach(e=>{
+      const parts=text.split(e.n);
+      if(parts.length>1){
+        if(!acc)acc=document.createDocumentFragment();
+        acc.appendChild(document.createTextNode(parts[0]));
+        for(let i=1;i<parts.length;i++){
+          const sp=document.createElement('span');sp.className='cx';sp.dataset.cx=e.id;sp.textContent=e.n;
+          sp.onmouseenter=ev=>{const tip=$('#cxtip');tip.innerHTML=`<span class="kind">${esc(e.kind)}</span><b>${esc(e.n)}</b><br>${esc(e.info)}`;const r=ev.target.getBoundingClientRect();tip.style.display='block';tip.style.left=Math.min(innerWidth-320,Math.max(8,r.left-40))+'px';const th=tip.offsetHeight;tip.style.top=(r.top-th-10<8?r.bottom+10:r.top-th-10)+'px'};
+          sp.onmouseleave=()=>{$('#cxtip').style.display='none'};
+          acc.appendChild(sp);
+          acc.appendChild(document.createTextNode(parts[i]));
+        }
+        text='';
+        node.parentNode.replaceChild(acc,node);
+      }
+    });
+  });
+}
+/* panels */
+function fillPanel(sel){
+  if(sel==='#rset')fillSettings();
+  if(sel==='#rlist')fillToc();
+  if(sel==='#ramb')fillAmb();
+}
+function fillSettings(){
+  $('#rset').innerHTML=`<h3>${icon('settings-2')}Reading settings</h3>
+  <label>Theme<span class="seg">${['paper','sepia','night'].map(t=>`<button data-k="theme" data-v="${t}" class="${PREFS.theme===t?'on':''}">${t}</button>`).join('')}</span></label>
+  <label>Typeface<span class="seg">${[['serif','Serif'],['sans','Sans'],['dys','OpenDys']].map(([v,l])=>`<button data-k="font" data-v="${v}" class="${PREFS.font===v?'on':''}">${l}</button>`).join('')}</span></label>
+  <label>Font size<span><button class="ibtn" style="width:26px;height:26px" onclick="rpref('fs',-1)">−</button> <b style="width:26px;display:inline-block;text-align:center">${PREFS.fs}</b> <button class="ibtn" style="width:26px;height:26px" onclick="rpref('fs',1)">+</button></span></label>
+  <label>Line height<input type="range" min="1.4" max="2.4" step="0.05" value="${PREFS.lh}" data-k="lh"></label>
+  <label>Bionic reading<input type="checkbox" ${PREFS.bionic?'checked':''} data-k="bionic" style="width:auto"></label>
+  <label>Your WPM<input type="number" min="80" max="900" value="${PREFS.wpm}" data-k="wpm"></label>
+  <label class="small"><span>Auto-measure WPM<br><span class="muted">blends your real pace</span></span><input type="checkbox" ${PREFS.wpmAuto?'checked':''} data-k="wpmAuto" style="width:auto"></label>
+  <label>Auto-scroll speed<input type="range" min="0.2" max="3" step="0.1" value="${PREFS.autoSpeed}" data-k="autoSpeed"></label>
+  <label>TTS rate<input type="range" min="0.6" max="1.8" step="0.05" value="${PREFS.ttsRate}" data-k="ttsRate"></label>
+  <label>Ambient volume<input type="range" min="0" max="1" step="0.05" value="${PREFS.ambVol}" data-k="ambVol"></label>
+  <label class="small muted" style="border:none">Bionic + OpenDyslexic re-render this chapter; everything else saves instantly.</label>`;
+  $$('#rset [data-k]').forEach(el=>el.oninput=el.onclick=()=>rprefSet(el));
+}
+function rpref(k,d){PREFS[k]=Math.min(28,Math.max(14,PREFS[k]+d));savePrefs();rerenderReader()}
+function rprefSet(el){
+  const k=el.dataset.k;
+  if(k==='lh')PREFS[k]=parseFloat(el.value);
+  else if(k==='wpm')PREFS[k]=parseInt(el.value||'240',10);
+  else if(k==='autoSpeed'||k==='ttsRate'||k==='ambVol')PREFS[k]=parseFloat(el.value);
+  else if(el.type==='checkbox')PREFS[k]=el.checked;
+  else if(k==='theme'||k==='font')PREFS[k]=el.dataset.v;
+  if(k==='font'&&PREFS.font==='dys')loadOpenDys();
+  savePrefs();
+  /* font size & line height apply live to the open article — no full re-render */
+  if(k==='fs'||k==='lh'){
+    const a=$('article.read');
+    if(a){a.style.setProperty('--fs',PREFS.fs+'px');a.style.setProperty('--lh',PREFS.lh);$('#rset b').textContent=PREFS.fs}
+    return;
+  }
+  if(['theme','font','bionic','wpm'].includes(k))rerenderReader();
+}
+function rerenderReader(){
+  const h=location.hash.match(/read\/([^/]+)\/(\d+)/);if(!h)return;
+  try{TTS&&TTS.stop();Auto&&Auto.stop();Ruler&&Ruler.off()}catch(e){}
+  renderReader(h[1],parseInt(h[2],10));
+}
+function loadOpenDys(){
+  if(document.getElementById('odys-css'))return;
+  const l=document.createElement('link');l.id='odys-css';l.rel='stylesheet';l.href='https://fonts.cdnfonts.com/css/opendyslexic';document.head.appendChild(l);
+}
+function fillToc(){
+  const h=location.hash.match(/read\/([^/]+)\/(\d+)/);const sid=h[1],cur=+h[2];
+  const s=getStory(sid);
+  $('#rlist').innerHTML=`<h3>${icon('list')}Chapters</h3>`+s.chapters.map((c,i)=>{
+    const live=c.status==='pub'||(c.status==='scheduled'&&c.publishAt&&new Date(c.publishAt)<=new Date())||s.mine;
+    return `<a class="tocrow${i===cur?' cur':''}${live?'':' dim'}" href="#/read/${sid}/${i}">
+      ${PROG[sid]?.[i]?.done?icon('check-circle-2'):icon('circle')}
+      <span class="t">${esc(c.t)}</span>
+      <span class="small muted">${i+1}</span></a>`}).join('');
+}
+function fillAmb(){
+  const kinds=[['rain','cloud-rain','Rain on tin'],['hearth','flame','Hearth crackle'],['library','book-open','Quiet library'],['vinyl','disc-3','Vinyl & dust']];
+  $('#ramb').innerHTML=`<h3>${icon('cloud-rain')}Ambient sound</h3>`+
+  kinds.map(([k,ic,l])=>`<button class="ambcard ${Amb.cur===k?'on':''}" data-k="${k}">${icon(ic)}<span>${l}</span><span class="st">${Amb.cur===k?'playing':'off'}</span></button>`).join('')+
+  `<label style="display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:.84rem;padding:.5rem 0">Volume<input type="range" min="0" max="1" step="0.05" value="${PREFS.ambVol}" oninput="Amb.vol(this.value)" style="width:120px;accent-color:var(--gold2)"></label>
+  <p class="small muted">Built with the Web Audio API — no files, just filtered noise and small weather.</p>`;
+  $$('#ramb .ambcard').forEach(b=>b.onclick=()=>{Amb.toggle(b.dataset.k);fillAmb()});
+}
+const kTo=k=>k;
+</script>
+<script>
+/* ================= margin (paragraph) comments ================= */
+function cKey(sid,ch,pi){return sid+':'+ch+':'+pi}
+function pCount(sid,ch,pi){const k=cKey(sid,ch,pi);return (PCMT_SEEDS[k]||[]).length+(UCMTS[k]||[]).length}
+const PCD={
+  cur:null,
+  open(sid,ch,pi){
+    this.cur={sid,ch,pi};
+    const s=getStory(sid);
+    $('#pcd-title').textContent=`¶ ${pi+1} — ${s.title.slice(0,26)}`;
+    this.render();
+    $('#pcd').classList.add('open');
+  },
+  render(){
+    const {sid,ch,pi}=this.cur;const k=cKey(sid,ch,pi);
+    const all=[...(PCMT_SEEDS[k]||[]),...(UCMTS[k]||[])].sort((a,b)=>a.ts-b.ts);
+    $('#pcd-list').innerHTML=all.length?all.map(c=>`<div class="cmt">
+      <div class="who"><span class="av">${esc(initials(c.u))}</span>${esc(c.u)}<span class="tm">${ago(c.ts)}</span>
+      <button class="lk" onclick="PCD.like('${c.id}')">${icon('heart')}<b>${c.likes||0}</b></button></div>
+      <div>${fmtC(c.x)}</div></div>`).join('')
+      :'<p class="small muted">No margin notes yet — you could be first. Spoilers welcome, hidden behind the black bar.</p>';
+    refreshIcons();
+  },
+  like(id){const {sid,ch,pi}=this.cur;const k=cKey(sid,ch,pi);
+    const c=(UCMTS[k]||[]).find(x=>x.id===id);if(c){c.likes=(c.likes||0)+1;Cloud.set('ucmts',UCMTS);this.render()}
+    else{(PCMT_SEEDS[k]||[]).find(x=>x.id===id)&&toast('Seed comments can\'t be liked — but yours can!')}},
+  post(){
+    const {sid,ch,pi}=this.cur;const ta=$('#pcd-new');const x=ta.value.trim();
+    if(!x){toast('Write a note first','warn');return}
+    const k=cKey(sid,ch,pi);UCMTS[k]=UCMTS[k]||[];
+    UCMTS[k].push({id:uid(),u:PREFS.pen||'You',x,ts:Date.now(),likes:0,spoiler:$('#pcd-sp').checked});
+    if($('#pcd-sp').checked)UCMTS[k][UCMTS[k].length-1].x='||'+x+'||';
+    Cloud.set('ucmts',UCMTS);ta.value='';$('#pcd-sp').checked=false;
+    this.render();
+    if(myCommentCount()>=5)award('commentator');
+    /* refresh the gutter count */
+    const gut=$(`.para[data-pi="${pi}"] .pgut .pc`);if(gut)gut.textContent=UCMTS[k].length+(PCMT_SEEDS[k]||[]).length;
+    toast('Note pinned to the margin','good','message-circle');
+  },
+  close(){$('#pcd').classList.remove('open')}
+};
+function myCommentCount(){return Object.values(UCMTS).reduce((a,l)=>a+l.length,0)}
+/* ================= end-of-chapter poll =================
+   FIX: built-in stories carry their poll in the POLLS seed map (community base
+   counts); chapter objects may override with their own c.poll. */
+function renderPoll(sid,ch,c){
+  const box=$('#pollbox');if(!box)return;
+  const poll=c.poll||POLLS[sid+':'+ch];
+  if(!poll){box.innerHTML='';return}
+  const key=sid+':'+ch, mine=MYPOLL[key];
+  const counts=poll.opts.map((o,i)=>(poll.base?.[i]||0)+(VOTES[key+':'+i]||0));
+  const tot=Math.max(1,counts.reduce((a,b)=>a+b,0));
+  box.innerHTML=`<h3>${icon('bar-chart-3')}Reader poll</h3>
+    <p style="font-family:var(--serif);font-size:1.05rem;margin-bottom:.9rem">${esc(poll.q)}</p>
+    ${poll.opts.map((o,i)=>{const pct=Math.round(100*counts[i]/tot);
+      return `<button class="popt ${mine===i?'mine':''}" data-i="${i}"><span class="bar" style="width:${pct}%"></span>
+      <span>${esc(o)}</span>${mine===i?`<span class="tick">${icon('check')}</span>`:''}<span class="pct">${pct}% · ${counts[i].toLocaleString()}</span></button>`}).join('')}
+    <div class="ptotal">${tot.toLocaleString()} votes${mine!==undefined?' · <b style="color:var(--green)">you voted</b> — tap another option to change':''}</div>`;
+  $$('#pollbox .popt').forEach(b=>b.onclick=()=>{
+    const i=+b.dataset.i;
+    if(mine!==undefined){VOTES[key+':'+mine]=(VOTES[key+':'+mine]||0)-1;if(VOTES[key+':'+mine]<=0)delete VOTES[key+':'+mine]}
+    VOTES[key+':'+i]=(VOTES[key+':'+i]||0)+1;MYPOLL[key]=i;
+    Cloud.set('pollVotes',VOTES);Cloud.set('myPoll',MYPOLL);
+    toast('Vote counted','good','bar-chart-3');renderPoll(sid,ch,c);refreshIcons();
+  });
+}
+/* ================= chapter discussion ================= */
+function renderDisc(sid,ch){
+  const k=sid+':'+ch;
+  const all=[...(CMT_SEEDS[k]||[]),...(UCMTS[k]||[])].sort((a,b)=>a.ts-b.ts);
+  const box=$('#cdisc');if(!box)return;
+  box.innerHTML=(all.length?all.map(c=>`
+    <div class="cmt"><div class="who"><span class="av">${esc(initials(c.u))}</span>${esc(c.u)}<span class="tm">${ago(c.ts)}</span>
+    <button class="lk" onclick="discLike('${sid}',${ch},'${c.id}')">${icon('heart')}<b>${c.likes||0}</b></button></div>
+    <div>${fmtC(c.x)}</div>
+    ${(c.re||[]).length?`<div class="re">${c.re.map(r=>`<div class="cmt" style="background:transparent;padding:.35rem 0"><div class="who"><span class="av" style="background:var(--gold2)">${esc(initials(r.u))}</span>${esc(r.u)}<span class="tm">${ago(r.ts)}</span></div><div>${fmtC(r.x)}</div></div>`).join('')}</div>`:''}
+    </div>`).join(''):'<p class="small muted">Quiet in here. Say something — spoiler-safe bars are welcome.</p>')+`
+    <div class="reply"><textarea id="cd-new" placeholder="Join the discussion… (wrap spoilers in ||double pipes||)"></textarea>
+    <button class="btn green sm" onclick="discPost('${sid}',${ch})">${icon('send')}Post</button></div>`;
+  refreshIcons();
+}
+function discLike(sid,ch,id){
+  const c=(UCMTS[sid+':'+ch]||[]).find(x=>x.id===id);
+  if(c){c.likes=(c.likes||0)+1;Cloud.set('ucmts',UCMTS);renderDisc(sid,ch)}
+  else toast('Seed comments can\'t be liked — but yours can!');
+}
+function discPost(sid,ch){
+  const ta=$('#cd-new');const x=ta.value.trim();
+  if(!x){toast('Write something first','warn');return}
+  const k=sid+':'+ch;UCMTS[k]=UCMTS[k]||[];
+  UCMTS[k].push({id:uid(),u:PREFS.pen||'You',x,ts:Date.now(),likes:0,re:[]});
+  Cloud.set('ucmts',UCMTS);ta.value='';
+  renderDisc(sid,ch);
+  if(myCommentCount()>=5)award('commentator');
+  toast('Posted to the discussion','good','message-circle');
+}
+/* ================= TTS (browser speech, sentence highlight) ================= */
+const TTS={
+  on:false,i:0,utt:null,
+  toggle(){this.on?this.stop():this.start()},
+  sens(){return $$('#rbody .sen')},
+  start(){
+    if(!('speechSynthesis' in window)){toast('Speech synthesis isn\'t supported in this browser','warn');return}
+    this.on=true;this.i=0;this.next();btnState('#ttbtn',true,'volume-x');
+  },
+  next(){
+    if(!this.on)return;
+    const list=this.sens();
+    if(this.i>=list.length){this.stop();toast('Finished reading aloud','good','volume-2');return}
+    const el=list[this.i];
+    $$('.sen-on').forEach(x=>x.classList.remove('sen-on'));
+    el.classList.add('sen-on');
+    el.scrollIntoView({block:'center',behavior:'smooth'});
+    const u=new SpeechSynthesisUtterance(el.textContent);
+    u.rate=PREFS.ttsRate;
+    const vs=speechSynthesis.getVoices();
+    const v=PREFS.ttsVoice&&vs.find(x=>x.name===PREFS.ttsVoice);
+    if(v)u.voice=v;
+    this.utt=u;u.onend=()=>{if(this.on){this.i++;this.next()}};
+    u.onerror=()=>{if(this.on){this.i++;setTimeout(()=>this.next(),120)}};
+    speechSynthesis.speak(u);
+  },
+  stop(){this.on=false;try{speechSynthesis.cancel()}catch(e){};$$('.sen-on').forEach(x=>x.classList.remove('sen-on'));btnState('#ttbtn',false,'volume-2')}
+};
+function btnState(sel,on,ic){const b=$(sel);if(b){b.classList.toggle('on',on);b.innerHTML=icon(ic);refreshIcons()}}
+/* ================= auto-scroll ================= */
+const Auto={
+  on:false,raf:0,
+  toggle(){this.on?this.stop():(this.on=true,btnState('#autobtn',true,'pause'),this.step())},
+  step(){
+    if(!this.on)return;
+    window.scrollBy(0,PREFS.autoSpeed);
+    if(window.scrollY+innerHeight>=document.body.scrollHeight-2){this.stop();return}
+    this.raf=requestAnimationFrame(()=>this.step());
+  },
+  stop(){this.on=false;cancelAnimationFrame(this.raf);btnState('#autobtn',false,'chevrons-down')}
+};
+window.addEventListener('wheel',()=>Auto.on&&Auto.stop(),{passive:true});
+window.addEventListener('touchstart',()=>Auto.on&&Auto.stop(),{passive:true});
+/* ================= focus ruler ================= */
+const Ruler={
+  on:false,el:null,
+  toggle(){this.on?this.off():(this.on=true,btnState('#rulbtn',true,'scaling'),this.el=$('#rulerband'),this.el.style.display='block')},
+  off(){this.on=false;btnState('#rulbtn',false,'scaling');if(this.el)this.el.style.display='none'},
+  move(y){if(this.on&&this.el)this.el.style.top=(y-innerHeight*.09)+'px'}
+};
+window.addEventListener('pointermove',e=>Ruler.move(e.clientY),{passive:true});
+/* ================= ambient sound (Web Audio, no files) ================= */
+const Amb={
+  ctx:null,cur:null,nodes:[],timers:[],master:null,
+  ensure(){
+    if(!this.ctx)this.ctx=new (window.AudioContext||window.webkitAudioContext)();
+    if(!this.master){this.master=this.ctx.createGain();this.master.gain.value=PREFS.ambVol;this.master.connect(this.ctx.destination)}
+    if(this.ctx.state==='suspended')this.ctx.resume();
+  },
+  noise(){const b=this.ctx.createBuffer(1,this.ctx.sampleRate*2,this.ctx.sampleRate);const d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;const src=this.ctx.createBufferSource();src.buffer=b;src.loop=true;return src},
+  toggle(k){this.cur===k?this.stop():this.play(k);fillAmb&&$('#ramb')&&!$('#ramb').hidden&&fillAmb()},
+  play(k){
+    this.stop();this.ensure();this.cur=k;
+    const g=(v)=>{const x=this.ctx.createGain();x.gain.value=v;this.nodes.push(x);return x};
+    const f=(type,freq,q)=>{const x=this.ctx.createBiquadFilter();x.type=type;x.frequency.value=freq;if(q)x.Q.value=q;this.nodes.push(x);return x};
+    const lfo=(target,freq,depth)=>{const o=this.ctx.createOscillator();o.frequency.value=freq;const ga=this.ctx.createGain();ga.gain.value=depth;o.connect(ga);ga.connect(target.gain);o.start();this.nodes.push(o,ga);return o};
+    const n=this.noise();this.nodes.push(n);
+    if(k==='rain'){
+      const lp=f('lowpass',900),hp=f('highpass',350),gn=g(.5);
+      n.connect(hp);hp.connect(lp);lp.connect(gn);gn.connect(this.master);
+      lfo(gn,.13,.18);n.start();
+      const n2=this.noise(),bp=f('bandpass',4200,.6),g2=g(.05);n2.connect(bp);bp.connect(g2);g2.connect(this.master);n2.start();this.nodes.push(n2);
+    }else if(k==='hearth'){
+      const lp=f('lowpass',240),gn=g(.5);n.connect(lp);lp.connect(gn);gn.connect(this.master);lfo(gn,.5,.15);n.start();
+      const hum=this.ctx.createOscillator();hum.type='sine';hum.frequency.value=54;const hg=g(.028);hum.connect(hg);hg.connect(this.master);hum.start();this.nodes.push(hum,hg);
+      const crackle=()=>{const c=this.noise();c.loop=false;const bp=f('bandpass',1900,1.4),cg=g(0);c.connect(bp);bp.connect(cg);cg.connect(this.master);c.start();
+        const t=this.ctx.currentTime;cg.gain.setValueAtTime(0,t);cg.gain.linearRampToValueAtTime(.22*Math.random(),t+.012);cg.gain.exponentialRampToValueAtTime(.0001,t+.08);
+        c.stop(t+.1);this.timers.push(setTimeout(crackle,400+Math.random()*2600))};
+      this.timers.push(setTimeout(crackle,900));
+    }else if(k==='library'){
+      const lp=f('lowpass',420),gn=g(.16);n.connect(lp);lp.connect(gn);gn.connect(this.master);n.start();
+      const hum=this.ctx.createOscillator();hum.type='triangle';hum.frequency.value=112;const hg=g(.012);hum.connect(hg);hg.connect(this.master);hum.start();this.nodes.push(hum,hg);
+      const turn=()=>{const c=this.noise();c.loop=false;const bp=f('bandpass',2800,1),pg=g(0);c.connect(bp);bp.connect(pg);pg.connect(this.master);c.start();
+        const t=this.ctx.currentTime;pg.gain.setValueAtTime(0,t);pg.gain.linearRampToValueAtTime(.09,t+.03);pg.gain.exponentialRampToValueAtTime(.0001,t+.13);
+        c.stop(t+.16);this.timers.push(setTimeout(turn,8000+Math.random()*16000))};
+      this.timers.push(setTimeout(turn,3000));
+    }else if(k==='vinyl'){
+      const hp=f('highpass',2800),gn=g(.12);n.connect(hp);hp.connect(gn);gn.connect(this.master);lfo(gn,.35,.04);n.start();
+      const lp=f('lowpass',300),lg=g(.05);const n3=this.noise();n3.connect(lp);lp.connect(lg);lg.connect(this.master);n3.start();this.nodes.push(n3);
+      const tick=()=>{const c=this.noise();c.loop=false;const bp=f('bandpass',5200,2),tg=g(0);c.connect(bp);bp.connect(tg);tg.connect(this.master);c.start();
+        const t=this.ctx.currentTime;tg.gain.setValueAtTime(0,t);tg.gain.linearRampToValueAtTime(.1*Math.random(),t+.004);tg.gain.exponentialRampToValueAtTime(.0001,t+.02);
+        c.stop(t+.03);this.timers.push(setTimeout(tick,90+Math.random()*700))};
+      this.timers.push(setTimeout(tick,300));
+    }
+    toast('Ambient: '+k+' — built from filtered noise, no files','info',k==='rain'?'cloud-rain':k==='hearth'?'flame':k==='library'?'book-open':'disc-3');
+  },
+  stop(){
+    this.timers.forEach(clearTimeout);this.timers=[];
+    this.nodes.forEach(x=>{try{x.stop&&x.stop()}catch(e){}try{x.disconnect()}catch(e){}});
+    this.nodes=[];this.cur=null;
+  },
+  vol(v){PREFS.ambVol=parseFloat(v);savePrefs();if(this.master)this.master.gain.value=PREFS.ambVol}
+};
+</script>
+<script>
+/* ================= studio ================= */
+function newStory(){
+  const s={id:'u'+Date.now().toString(36),title:'Untitled story',author:PREFS.pen||'You',genre:'Literary',
+    tags:[],warnings:[],fin:false,mine:true,cover:null,blurb:'',codex:[],born:Date.now(),reads:0,fins:0,
+    chapters:[{t:'Chapter 1',x:'',status:'draft',publishAt:null,history:[],poll:null}]};
+  const list=US();list.push(s);saveUS();
+  toast('New story on your desk — name it, then write chapter one','good','pen-line');
+  nav('#/studio/'+s.id);
+}
+function renderStudio(){
+  const list=US();
+  $('#app').innerHTML=`
+  <div class="pagehead"><div>
+    <div class="kicker">YOUR WRITING DESK</div><h1>Studio</h1>
+    <p>Serials, drafts, scheduled chapters, a Codex for your world, and exports that leave your machine as EPUB or print-ready pages.</p>
+  </div>
+  <button class="btn solid" onclick="newStory()">${icon('plus')}New story</button></div>
+  <div class="fgrid" style="margin-bottom:20px">
+    <div class="field"><label>Pen name</label><input id="pen" value="${esc(PREFS.pen||'')}" placeholder="How readers will see you"></div>
+    <div class="field"><label>Words per minute (reader pace)</label><input id="wpm" type="number" value="${PREFS.wpm}"></div>
+  </div>
+  ${list.length?list.map(s=>{
+    const drafts=s.chapters.filter(c=>c.status==='draft').length,sched=s.chapters.filter(c=>c.status==='scheduled').length,w=s.chapters.reduce((a,c)=>a+words(c.x),0);
+    return `<div class="myrow" onclick="nav('#/studio/${s.id}')">
+      <div class="cov">${coverSVG(s)}</div>
+      <div class="t"><b>${esc(s.title)}</b>
+        <span class="small muted">${s.chapters.length} chapters · ${w.toLocaleString()} words
+        ${drafts?` · <b style="color:var(--rust)">${drafts} draft${drafts>1?'s':''}</b>`:''}${sched?` · <b style="color:var(--gold2)">${sched} scheduled</b>`:''} · ${s.fin?'complete':'ongoing'}</span></div>
+      <a class="btn ghost sm" href="#/studio/${s.id}" onclick="event.stopPropagation()">${icon('pen-line')}Edit</a>
+    </div>`}).join(''):`<div class="sheet pad"><p class="muted" style="margin-bottom:1rem">Your desk is clear. Every anthology starts with one stubborn first page.</p><button class="btn green" onclick="newStory()">${icon('plus')}Start a story</button></div>`}`;
+  $('#pen').onchange=e=>{PREFS.pen=e.target.value.trim()||'You';savePrefs();toast('Pen name saved','good')};
+  $('#wpm').onchange=e=>{PREFS.wpm=Math.max(80,parseInt(e.target.value,10)||240);savePrefs()};
+}
+function renderStudioStory(sid){
+  const list=US();const s=list.find(x=>x.id===sid);
+  if(!s){toast('Story not found','warn');nav('#/studio');return}
+  const cov=s.cover||userCover(s.title,s.genre);
+  const w=s.chapters.reduce((a,c)=>a+words(c.x),0);
+  $('#app').innerHTML=`
+  <p><a href="#/studio" class="small" style="color:var(--gold)">← Your desk</a></p>
+  <div class="pagehead" style="margin-top:12px"><div>
+    <div class="kicker">WORKING TITLE</div><h1 style="color:var(--ink)">${esc(s.title)}</h1>
+    <p>${s.chapters.length} chapters · ${w.toLocaleString()} words · ≈${readMin(w,PREFS.wpm)} min total</p>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <button class="btn green" onclick="exportEPUB('${s.id}')">${icon('book-down')}Export EPUB</button>
+    <button class="btn ghost" onclick="printBook('${s.id}')">${icon('printer')}Print / PDF</button>
+    <button class="btn warn" onclick="arm(this,()=>delStory('${s.id}'),'Click again to delete')">${icon('trash-2')}Delete</button>
+  </div></div>
+  <div class="sheet pad" style="margin-bottom:18px">
+    <div class="fgrid">
+      <div class="field"><label>Title</label><input id="s-title" value="${esc(s.title)}"></div>
+      <div class="field"><label>Genre</label><select id="s-genre">${['Literary','Fantasy','Sci-Fi','Horror','Romance','Mystery','Historical','Slice of Life','Poetry'].map(g=>`<option ${s.genre===g?'selected':''}>${g}</option>`).join('')}</select></div>
+      <div class="field"><label>Tags (comma-separated)</label><input id="s-tags" value="${esc((s.tags||[]).join(', '))}"></div>
+      <div class="field"><label>Content warnings</label><input id="s-warn" value="${esc((s.warnings||[]).join(', '))}" placeholder="e.g. grief, war"></div>
+      <div class="field wide"><label>Blurb</label><textarea id="s-blurb" rows="3" style="min-height:70px">${esc(s.blurb)}</textarea></div>
+      <div class="field"><label>Status</label><label style="display:flex;gap:8px;align-items:center;text-transform:none;font-weight:400;font-size:.9rem"><input type="checkbox" id="s-fin" ${s.fin?'checked':''} style="width:auto"> Mark as completed</label></div>
+    </div>
+    <button class="btn green sm" id="s-save" style="margin-top:14px">${icon('save')}Save details</button>
+  </div>
+  <div class="sheet pad" style="margin-bottom:18px">
+    <h3 style="margin-bottom:12px;display:flex;align-items:center;gap:8px">${icon('image')}Cover art</h3>
+    <div class="coverbox">
+      <div class="cov">${coverSVG(s)}</div>
+      <div style="flex:1;min-width:220px">
+        <label class="btn ghost sm" style="cursor:pointer">${icon('upload')}Upload art (auto-crops to 600×900)<input type="file" id="cov-file" accept="image/*" hidden></label>
+        <p class="small muted" style="margin:.5rem 0 .8rem">Or pick a built-in motif:</p>
+        <div class="motifgrid">${Object.keys(MOTIFS).map(m=>`<button class="${cov.motif===m&&!cov.image?'on':''}" data-m="${m}" title="${m}">${motifThumb(m,cov.image?'#1E4B38':cov.bg)}</button>`).join('')}</div>
+        <button class="btn ghost sm" id="cov-reroll" style="margin-top:10px">${icon('dice-5')}Reroll palette</button>
+      </div>
+    </div>
+  </div>
+  <div class="sheet" style="margin-bottom:18px">
+    <div class="edbar"><h3 style="margin:0;display:flex;align-items:center;gap:8px">${icon('layers')}Chapters</h3><span class="spacer"></span>
+      <span class="small muted" style="display:flex;align-items:center;gap:4px">${icon('grip-horizontal')}drag to reorder</span>
+      <button class="btn green sm" onclick="addChapter('${s.id}')">${icon('plus')}Add chapter</button></div>
+    ${s.chapters.map((c,i)=>{const cw=words(c.x);return `
+    <div class="chapeditrow" draggable="true" data-ci="${i}">
+      <span class="dragh">${icon('grip-vertical')}</span>
+      <span class="num" style="font-family:var(--serif);font-style:italic;color:var(--gold2);width:1.6rem">${i+1}</span>
+      <span class="t">${esc(c.t)}</span>
+      ${c.publishAt&&c.status==='scheduled'?`<span class="st scheduled">${new Date(c.publishAt).toLocaleString()}</span>`:''}
+      <span class="st ${c.status}">${c.status}</span>
+      <span class="small muted">${cw.toLocaleString()}w</span>
+      <a class="btn ghost sm" href="#/studio/${sid}/${i}">${icon('pen-line')}Edit</a>
+      <button class="ibtn" onclick="arm(this,()=>delChapter('${s.id}',${i}),'sure?')" title="Delete chapter">${icon('trash-2')}</button>
+    </div>`}).join('')||'<p class="pad muted">No chapters yet — add the first one above.</p>'}
+  </div>
+  <div class="sheet pad" style="margin-bottom:18px">
+    <h3 style="margin-bottom:12px;display:flex;align-items:center;gap:8px">${icon('globe-2')}Codex — your world, spoiler-safe</h3>
+    <p class="small muted" style="margin-bottom:12px">Entries stay hidden from readers until the chapter where they first matter (set “reveals in”).</p>
+    <div id="codex-rows"></div>
+    <button class="btn ghost sm" id="cx-add" style="margin-top:10px">${icon('plus')}Add entry</button>
+  </div>
+  <p class="small muted">Everything saves to this device first. Sync & backup live behind the cloud icon in the top bar.</p>`;
+  /* --- meta save --- */
+  $('#s-save').onclick=()=>{
+    s.title=$('#s-title').value.trim()||'Untitled story';
+    s.genre=$('#s-genre').value;
+    s.tags=$('#s-tags').value.split(',').map(x=>x.trim().toLowerCase()).filter(Boolean);
+    s.warnings=$('#s-warn').value.split(',').map(x=>x.trim()).filter(Boolean);
+    s.blurb=$('#s-blurb').value.trim();
+    s.fin=$('#s-fin').checked;
+    saveUS();toast('Story details saved','good','save');route();
+  };
+  /* --- cover upload: center-crop 600×900 → WebP --- */
+  $('#cov-file').onchange=e=>{
+    const f=e.target.files[0];if(!f)return;
+    const img=new Image();
+    img.onload=()=>{
+      const cv=document.createElement('canvas');cv.width=600;cv.height=900;
+      const cx=cv.getContext('2d');
+      const scale=Math.max(600/img.width,900/img.height);
+      const w=img.width*scale,h=img.height*scale;
+      cx.drawImage(img,(600-w)/2,(900-h)/2,w,h);
+      s.cover={image:cv.toDataURL('image/webp',.85),bg:cov.bg,motif:cov.motif};
+      saveUS();toast('Cover uploaded — center-cropped and optimized','good','image');route();
+    };
+    img.onerror=()=>toast('Couldn\'t read that image','warn');
+    img.src=URL.createObjectURL(f);
+  };
+  $$('.motifgrid button').forEach(b=>b.onclick=()=>{s.cover={bg:cov.bg,motif:b.dataset.m};saveUS();route()});
+  $('#cov-reroll').onclick=()=>{s.cover=null;saveUS();route()};
+  /* --- chapter drag reorder --- */
+  let dragCi=null;
+  $$('.chapeditrow').forEach(row=>{
+    row.ondragstart=()=>{dragCi=+row.dataset.ci;row.classList.add('dragover')};
+    row.ondragend=()=>{row.classList.remove('dragover')};
+    row.ondragover=e=>{e.preventDefault();row.classList.add('dragover')};
+    row.ondragleave=()=>row.classList.remove('dragover');
+    row.ondrop=e=>{e.preventDefault();const to=+row.dataset.ci;
+      if(dragCi===null||dragCi===to)return;
+      const [m]=s.chapters.splice(dragCi,1);s.chapters.splice(to,0,m);
+      saveUS();toast('Chapter order saved','good','grip-horizontal');route()};
+  });
+  /* --- codex editor --- */
+  renderCodexEditor(s);
+  $('#cx-add').onclick=()=>{s.codex=s.codex||[];s.codex.push({id:uid(),n:'New entry',kind:'Character',rv:0,info:''});saveUS();award('worldsmith');renderCodexEditor(s);toast('Codex entry added — shape it on the right','good','globe-2')};
+}
+function renderCodexEditor(s){
+  const rows=$('#codex-rows');if(!rows)return;
+  rows.innerHTML=(s.codex||[]).map((e,i)=>`
+    <div class="fgrid" style="align-items:end;border-bottom:1px dashed var(--line);padding:.6rem 0">
+      <div class="field"><label>Name</label><input data-cx="${i}" data-f="n" value="${esc(e.n)}"></div>
+      <div class="field"><label>Kind</label><select data-cx="${i}" data-f="kind">${['Character','Place','Lore'].map(k=>`<option ${e.kind===k?'selected':''}>${k}</option>`).join('')}</select></div>
+      <div class="field"><label>Reveals in chapter</label><select data-cx="${i}" data-f="rv">${s.chapters.map((c,ci)=>`<option value="${ci}" ${e.rv===ci?'selected':''}>${ci+1} — ${esc(c.t.slice(0,18))}</option>`).join('')}</select></div>
+      <div class="field wide"><label>Info</label><textarea data-cx="${i}" data-f="info" rows="2" style="min-height:44px">${esc(e.info)}</textarea></div>
+      <button class="btn warn sm" onclick="arm(this,()=>delCodex('${s.id}',${i}),'sure?')">${icon('trash-2')}</button>
+    </div>`).join('')||'<p class="muted small">No entries yet — names, places and lore your readers can hover, once revealed.</p>';
+  rows.querySelectorAll('[data-cx]').forEach(el=>el.onchange=()=>{
+    const e=s.codex[+el.dataset.cx];const f=el.dataset.f;
+    e[f]=f==='rv'?+el.value:el.value;
+    saveUS();
+  });
+}
+function delCodex(sid,i){const list=US();const s=list.find(x=>x.id===sid);if(!s)return;s.codex.splice(i,1);saveUS();renderCodexEditor(s);toast('Codex entry removed')}
+function addChapter(sid){
+  const list=US();const s=list.find(x=>x.id===sid);if(!s)return;
+  s.chapters.push({t:'Chapter '+(s.chapters.length+1),x:'',status:'draft',publishAt:null,history:[],poll:null});
+  saveUS();nav('#/studio/'+sid+'/'+(s.chapters.length-1));
+}
+function delChapter(sid,ci){
+  const list=US();const s=list.find(x=>x.id===sid);if(!s)return;
+  s.chapters.splice(ci,1);saveUS();
+  toast('Chapter deleted','info','trash-2');nav('#/studio/'+sid);
+}
+function delStory(sid){
+  const list=US();const i=list.findIndex(x=>x.id===sid);if(i<0)return;
+  const t=list[i].title;list.splice(i,1);saveUS();
+  delete PROG[sid];Cloud.set('prog',PROG);
+  toast(`“${t}” deleted`,'info','trash-2');nav('#/studio');
+}
+</script>
+<script>
+/* ================= chapter editor ================= */
+function renderStudioChapter(sid,ci){
+  const list=US();const s=list.find(x=>x.id===sid);
+  if(!s){toast('Story not found','warn');nav('#/studio');return}
+  const c=s.chapters[ci];
+  if(!c){toast('Chapter not found','warn');nav('#/studio/'+sid);return}
+  document.body.classList.remove('zen');
+  $('#app').innerHTML=`
+  <p><a href="#/studio/${sid}" class="small" style="color:var(--gold)">← ${esc(s.title)}</a></p>
+  <div class="sheet" style="margin-top:12px">
+    <div class="edbar">
+      <span style="font-family:var(--serif);font-style:italic">Chapter ${ci+1}</span>
+      <select id="c-status" style="width:auto">${['draft','scheduled','pub'].map(v=>`<option value="${v}" ${c.status===v?'selected':''}>${v==='pub'?'published':v}</option>`).join('')}</select>
+      <input type="datetime-local" id="c-when" value="${c.publishAt?String(c.publishAt).slice(0,16):''}" style="width:auto;display:${c.status==='scheduled'?'':'none'}">
+      <span class="spacer"></span>
+      <div class="counts"><b id="c-words">0 words</b><span id="sc-min">≈1 min read</span></div>
+      <button class="ibtn" id="c-sprint" title="Word sprint">${icon('timer')}</button>
+      <button class="ibtn" id="c-zen" title="Zen mode (Esc exits)">${icon('moon')}</button>
+      <button class="ibtn" id="c-hist" title="Revision history & diff">${icon('history')}</button>
+      <button class="btn green sm" id="c-save">${icon('save')}Save</button>
+    </div>
+    <div style="padding:clamp(14px,3vw,24px)">
+      <div class="field" style="margin-bottom:12px"><label>Chapter title</label><input id="c-title" value="${esc(c.t)}"></div>
+      <textarea id="c-body" placeholder="Once upon a time, or in medias res — the page doesn't judge. Blank lines split paragraphs. A line of *** makes an ornament break." style="min-height:52vh;font-family:var(--serif);font-size:17px;line-height:1.8">${esc(c.x)}</textarea>
+      <div class="fgrid" style="margin-top:16px">
+        <div class="field"><label>End-of-chapter poll</label>
+          <input id="p-q" value="${esc(c.poll?.q||'')}" placeholder="Question (leave empty for no poll)">
+          <input id="p-o" value="${esc(c.poll?.opts?.join(' | ')||'')}" placeholder="Option A | Option B | Option C" style="margin-top:6px">
+        </div>
+        <div class="field"><label>Beta suggestions — private</label>
+          <div id="beta-list" class="small"></div>
+          <div class="reply" style="margin-top:8px"><textarea id="beta-new" placeholder="Paste reader feedback on this chapter… (only you see this)"></textarea>
+          <button class="btn ghost sm" id="beta-add">${icon('plus')}Add</button></div>
+        </div>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px">
+        <a class="btn ghost sm" href="#/read/${sid}/${ci}">${icon('eye')}Preview</a>
+        <button class="btn ghost sm" id="c-brk">${icon('minus')}Insert break</button>
+        <span class="spacer" style="flex:1"></span>
+        <button class="btn ghost sm" onclick="arm(this,()=>delChapter('${sid}',${ci}),'Delete chapter — sure?')">${icon('trash-2')}Delete</button>
+      </div>
+    </div>
+  </div>
+  <p class="small muted" style="margin-top:10px">Saving snapshots a revision (kept: 15). Scheduled chapters go live automatically at their time.</p>`;
+  const ta=$('#c-body');
+  /* word counters — editor bar + zen HUD (FIX: HUD was blank because wc() never wrote #zh-words) */
+  function wc(){
+    const n=words(ta.value);
+    const el=$('#c-words');if(el)el.textContent=n.toLocaleString()+' words';
+    const m=$('#sc-min');if(m)m.textContent='≈'+readMin(n,PREFS.wpm)+' min read';
+    const sw=$('#sc-words');if(sw)sw.textContent=n.toLocaleString();
+    if(document.body.classList.contains('zen')){const z=$('#zh-words');if(z)z.textContent=n.toLocaleString()+' words'}
+  }
+  ta.addEventListener('input',wc);wc();
+  /* save + history snapshot (FIX: mutate the chapter from the cached list, then saveUS) */
+  $('#c-save').onclick=()=>{
+    c.t=$('#c-title').value.trim()||('Chapter '+(ci+1));
+    if(c.x!==ta.value||c.t!==s.chapters[ci].t){
+      c.history=c.history||[];
+      if(c.x&&c.history[0]?.x!==c.x)c.history.unshift({ts:Date.now(),x:c.x,t:c.t});
+      if(c.history.length>15)c.history.length=15;
+      c.x=ta.value;
+    }
+    saveUS();toast('Saved — revision kept','good','save');
+  };
+  $('#c-status').onchange=e=>{
+    c.status=e.target.value;
+    $('#c-when').style.display=c.status==='scheduled'?'':'none';
+    if(c.status==='pub'){c.publishAt=null;award('quill')}
+    if(c.status==='draft')c.publishAt=null;
+    saveUS();toast(c.status==='pub'?'Chapter published — it\'s live for readers':c.status==='scheduled'?'Chapter scheduled — goes live automatically':'Chapter back to draft',c.status==='pub'?'good':'info',c.status==='pub'?'radio':'clock');
+  };
+  $('#c-when').onchange=e=>{c.publishAt=e.target.value?new Date(e.target.value).toISOString():null;saveUS();toast(c.publishAt?('Will publish '+new Date(c.publishAt).toLocaleString()):'Schedule cleared')};
+  $('#c-brk').onclick=()=>{ta.value=ta.value.replace(/\s*$/,'')+'\n\n***\n\n';ta.focus();wc()};
+  /* poll editor */
+  const savePoll=()=>{
+    const q=$('#p-q').value.trim(),opts=$('#p-o').value.split('|').map(x=>x.trim()).filter(Boolean);
+    c.poll=q&&opts.length>=2?{q,opts}:null;saveUS();
+  };
+  $('#p-q').onchange=savePoll;$('#p-o').onchange=savePoll;
+  /* FIX: word sprint button — openSprint never existed; the object is Sprint */
+  $('#c-sprint').onclick=()=>Sprint.open(ta);
+  $('#c-zen').onclick=()=>Zen.enter(ta);
+  $('#c-hist').onclick=()=>openHistory(sid,ci);
+  /* beta suggestions */
+  renderBeta(sid,ci);
+  $('#beta-add').onclick=()=>{
+    const x=$('#beta-new').value.trim();if(!x){toast('Nothing to add','warn');return}
+    const k=sid+':'+ci;BETA[k]=BETA[k]||[];
+    BETA[k].unshift({id:uid(),x,ts:Date.now(),res:false});Cloud.set('beta',BETA);
+    $('#beta-new').value='';renderBeta(sid,ci);toast('Suggestion noted — private to you','good','eye');
+  };
+}
+function renderBeta(sid,ci){
+  const el=$('#beta-list');if(!el)return;
+  const l=BETA[sid+':'+ci]||[];
+  el.innerHTML=l.length?l.map(b=>`<div class="cmt" style="padding:.45rem .6rem"><div class="who"><span class="tm">${ago(b.ts)}</span>
+    <span style="margin-left:auto;display:flex;gap:6px">
+    <button class="btn ghost sm" onclick="betaRes('${sid}',${ci},'${b.id}')">${b.res?'reopen':'resolve'}</button>
+    <button class="ibtn" style="width:24px;height:24px" onclick="betaDel('${sid}',${ci},'${b.id}')">${icon('x')}</button></span></div>
+    <div style="${b.res?'text-decoration:line-through;opacity:.6':''}">${fmtC(b.x)}</div></div>`).join('')
+    :'<p class="muted">No private notes on this chapter yet.</p>';
+  refreshIcons();
+}
+function betaRes(sid,ci,id){const b=BETA[sid+':'+ci].find(x=>x.id===id);b.res=!b.res;Cloud.set('beta',BETA);renderBeta(sid,ci)}
+function betaDel(sid,ci,id){BETA[sid+':'+ci]=BETA[sid+':'+ci].filter(x=>x.id!==id);Cloud.set('beta',BETA);renderBeta(sid,ci)}
+/* ================= zen mode ================= */
+const Zen={
+  ta:null,buffer:null,
+  enter(ta){
+    this.ta=ta;this.buffer=ta.value;
+    document.body.classList.add('zen');
+    if(!document.getElementById('zenwrap')){
+      const w=document.createElement('div');w.id='zenwrap';
+      w.innerHTML=`<textarea id="zbody" placeholder="Just you, the page, and the hum of the lamp."></textarea>`;
+      document.body.appendChild(w);
+      const hud=document.createElement('div');hud.id='zenhud';
+      hud.innerHTML=`${icon('moon')}<span id="zh-words"></span><span style="opacity:.6">· Esc to exit</span>`;
+      document.body.appendChild(hud);
+      const z=$('#zbody');z.value=ta.value;
+      z.addEventListener('input',()=>{ta.value=z.value;ta.dispatchEvent(new Event('input'))});
+      z.addEventListener('keydown',e=>{
+        if(e.key==='Tab'){e.preventDefault();const s=z.selectionStart;z.value=z.value.slice(0,s)+'    '+z.value.slice(z.selectionEnd);z.selectionStart=z.selectionEnd=s+4;ta.value=z.value;ta.dispatchEvent(new Event('input'))}
+      });
+      $('#zh-words').textContent=words(ta.value).toLocaleString()+' words';
+      refreshIcons();z.focus();
+    }
+    toast('Zen mode — Esc or the moon button leaves, nothing else','info','moon');
+  },
+  exit(){
+    if(!document.body.classList.contains('zen'))return;
+    if(this.ta&&$('#zbody'))this.ta.value=$('#zbody').value;
+    document.body.classList.remove('zen');
+    const w=document.getElementById('zenwrap'),h=document.getElementById('zenhud');
+    if(w)w.remove();if(h)h.remove();
+    if(this.ta){this.ta.focus()}
+    toast('Back to the desk — remember to Save','info','pen-line');
+  }
+};
+/* ================= word sprint ================= */
+const Sprint={
+  timer:null,
+  open(ta){
+    openModal();
+    $('#modalbox').innerHTML=`<h2>${icon('timer')}Word sprint<button class="ibtn close" onclick="closeModal()">${icon('x')}</button></h2>
+    <p class="small muted" style="margin-bottom:1rem">A short, sharp writing race. The HUD tracks words written since the start — beat the target before the clock dies.</p>
+    <div class="sprintgrid">
+      <div class="field"><label>Target words</label><input id="sp-target" type="number" value="200" min="25"></div>
+      <div class="field"><label>Minutes</label><input id="sp-mins" type="number" value="15" min="1" max="90"></div>
+    </div>
+    <button class="btn green" id="sp-go" style="margin-top:14px">${icon('play')}Start sprint</button>`;
+    $('#sp-go').onclick=()=>{Sprint.start(ta,parseInt($('#sp-target').value,10)||200,parseInt($('#sp-mins').value,10)||15)};
+  },
+  start(ta,target,mins){
+    closeModal();
+    this.startWords=words(ta.value);
+    const end=Date.now()+mins*60000;
+    const hud=document.createElement('div');hud.id='sphud';
+    hud.innerHTML=`<div class="t" id="sp-clock">${mins}:00</div>
+      <div class="row"><span id="sp-words">0 / ${target} words</span><span id="sp-wpm">— wpm</span></div>
+      <div class="progress"><b id="sp-bar" style="width:0%"></b></div>
+      <div style="display:flex;gap:8px;margin-top:.8rem"><button class="btn ghost sm" id="sp-done" style="color:#C9C0AC;border-color:rgba(255,255,255,.2)">Finish</button><button class="btn warn sm" id="sp-kill">Kill sprint</button></div>`;
+    document.body.appendChild(hud);
+    const tick=()=>{
+      const left=end-Date.now();
+      if(left<=0){Sprint.done(ta,target,true);return}
+      const m=Math.floor(left/60000),s=Math.floor(left%60000/1000);
+      $('#sp-clock').textContent=m+':'+String(s).padStart(2,'0');
+      const w=Math.max(0,words(ta.value)-this.startWords);
+      const pct=Math.min(100,Math.round(100*w/target));
+      $('#sp-words').textContent=w+' / '+target+' words';
+      $('#sp-wpm').textContent=Math.round(w/Math.max(.1,(mins*60000-left)/60000))+' wpm';
+      $('#sp-bar').style.width=pct+'%';
+    };
+    this.timer=setInterval(tick,500);tick();
+    $('#sp-done').onclick=()=>Sprint.done(ta,target,false);
+    $('#sp-kill').onclick=()=>Sprint.kill(ta);
+    toast('Sprint started — write ugly, edit never','info','timer');
+  },
+  done(ta,target,timeout){
+    clearInterval(this.timer);this.timer=null;
+    const hud=$('#sphud');if(hud)hud.remove();
+    /* snapshot for history */
+    const h=location.hash.match(/studio\/([^/]+)\/(\d+)/);
+    if(h){const list=US();const s=list.find(x=>x.id===h[1]);
+      if(s){const c=s.chapters[+h[2]];if(c){c.history=c.history||[];c.history.unshift({ts:Date.now(),x:c.x,t:c.t});if(c.history.length>15)c.history.length=15;saveUS()}}}
+    const w=Math.max(0,words(ta.value)- (this.startWords||0));
+    if(!timeout&&w>=target){award('sprinter');toast(`Sprint won — ${w} words in the tank`,'good','timer')}
+    else if(timeout)toast('Time! The sprint ended — save your page','warn','timer');
+    this.startWords=null;
+  },
+  kill(ta){clearInterval(this.timer);this.timer=null;const hud=$('#sphud');if(hud)hud.remove();this.startWords=null;toast('Sprint killed — no judgement','info','skull')}
+};
+/* ================= revision history + word diff ================= */
+function openHistory(sid,ci){
+  const list=US();const s=list.find(x=>x.id===sid);
+  if(!s)return;const c=s.chapters[ci];
+  const hist=c.history||[];
+  openModal();
+  $('#modalbox').innerHTML=`<h2>${icon('history')}Revision history<button class="ibtn close" onclick="closeModal()">${icon('x')}</button></h2>
+  ${hist.length?`<p class="small muted" style="margin-bottom:.8rem">Autosnapshots on every save (newest first, 15 kept). Tap one to diff it against the current text.</p>
+  <div id="hist-list">${hist.map((h,i)=>`<button class="histrow" data-hi="${i}"><span class="tm"><b>${new Date(h.ts).toLocaleString()}</b> · ${words(h.x).toLocaleString()} words · ${esc(h.t)}</span><span class="small muted">diff</span></button>`).join('')}</div>
+  <div id="diffbox" hidden></div>
+  <div style="display:flex;gap:8px;margin-top:.8rem"><button class="btn warn sm" id="hist-restore" hidden>${icon('undo-2')}Restore this version</button></div>`
+  :`<p class="muted">No snapshots yet. Save a changed draft and it will appear here as a word-level history.</p>`}`;
+  let sel=null;
+  $$('#hist-list .histrow').forEach(b=>b.onclick=()=>{
+    sel=+b.dataset.hi;const old=hist[sel];
+    const box=$('#diffbox');box.hidden=false;
+    box.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.5rem"><b style="font-family:var(--serif)">vs current draft</b><span class="small muted">${words(old.x).toLocaleString()} → ${words(c.x).toLocaleString()} words</span></div>`+wdiff(old.x,c.x);
+    $('#hist-restore').hidden=false;
+    refreshIcons();
+  });
+  const rb=$('#hist-restore');
+  if(rb)rb.onclick=()=>{if(sel===null)return;
+    c.x=hist[sel].x;c.t=hist[sel].t;
+    saveUS(); /* FIX: persist the restored chapter to localStorage */
+    closeModal();award('historian');
+    toast('Version restored — saved','good','undo-2');
+    if(location.hash.includes('studio/'+sid+'/'+ci))renderStudioChapter(sid,ci);
+  };
+}
+/* ================= exports ================= */
+const JSZIP_URL='https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';
+function loadScript(src){return new Promise((res,rej)=>{if([...document.scripts].some(s=>s.src===src))return res();const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=rej;document.head.appendChild(s)})}
+async function exportEPUB(sid){
+  const list=US();const s=list.find(x=>x.id===sid);if(!s)return;
+  toast('Packing EPUB…','info','package');
+  try{await loadScript(JSZIP_URL)}catch(e){toast('Couldn\'t load the EPUB packer (offline?)','warn');return}
+  const zip=new JSZip();
+  zip.file('mimetype','application/epub+zip',{compression:'STORE'});
+  zip.file('META-INF/container.xml',`<?xml version="1.0" encoding="UTF-8"?>
+<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>`);
+  const chs=s.chapters.map((c,i)=>({i,c,xhtml:`<?xml version="1.0" encoding="UTF-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml"><head><title>${esc(c.t)}</title></head><body>
+<h1>${esc(c.t)}</h1>
+${c.x.split(/\n{2,}/).map(p=>/^\*{1,3}$/.test(p.trim())?'<p style="text-align:center">❦</p>':'<p>'+esc(p).replace(/\n/g,'<br>')+'</p>').join('\n')}
+</body></html>`}));
+  chs.forEach(ch=>zip.file(`OEBPS/ch${ch.i+1}.xhtml`,ch.xhtml));
+  zip.file('OEBPS/nav.xhtml',`<?xml version="1.0" encoding="UTF-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>Contents</title></head><body>
+<nav epub:type="toc"><h1>Contents</h1><ol>${chs.map(ch=>`<li><a href="ch${ch.i+1}.xhtml">${esc(ch.c.t)}</a></li>`).join('')}</ol></nav>
+</body></html>`);
+  zip.file('OEBPS/content.opf',`<?xml version="1.0" encoding="UTF-8"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="bookid">
+<metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+<dc:identifier id="bookid">urn:uuid:fablefold-${s.id}</dc:identifier>
+<dc:title>${esc(s.title)}</dc:title><dc:creator>${esc(s.author)}</dc:creator>
+<dc:language>en</dc:language><meta property="dcterms:modified">${new Date().toISOString().replace(/\.\d+Z$/,'Z')}</meta>
+</metadata>
+<manifest>${chs.map(ch=>`<item id="ch${ch.i+1}" href="ch${ch.i+1}.xhtml" media-type="application/xhtml+xml"/>`).join('')}<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/></manifest>
+<spine>${chs.map(ch=>`<itemref idref="ch${ch.i+1}"/>`).join('')}</spine>
+</package>`);
+  const blob=await zip.generateAsync({type:'blob',mimeType:'application/epub+zip'});
+  dl(blob,(s.title.replace(/[^\w-]+/g,'_')||'story')+'.epub');
+  toast('EPUB exported — chapters, contents and metadata included','good','book-down');
+}
+function printBook(sid){
+  const s=getStory(sid);if(!s)return;
+  $('#printbook').innerHTML=`<div style="text-align:center;padding:6cm 1cm"><h1 style="font-size:2.4rem;font-style:italic">${esc(s.title)}</h1><p>${esc(s.author)}</p><p class="small">Fablefold</p></div>`+
+  s.chapters.map((c,i)=>`<div class="pbc"><h1>${i+1}. ${esc(c.t)}</h1>${c.x.split(/\n{2,}/).map(p=>/^\*{1,3}$/.test(p.trim())?'<p style="text-align:center">❦</p>':'<p>'+esc(p)+'</p>').join('')}</div>`).join('');
+  toast('Opening print dialog — “Save as PDF” gives you a print-ready book','info','printer');
+  setTimeout(()=>window.print(),350);
+}
+function dl(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
+</script>
+<script>
+/* ================= quote card (shareable) ================= */
+function openQuoteCard(sid,ch=0,prefill){
+  const s=getStory(sid);if(!s)return;
+  let sel=(window.getSelection()+'').trim();
+  if(!sel&&location.hash.startsWith('#/read/'+sid)){sel=($('#rbody .para p')?.innerText||'').split(/(?<=[.!?…])\s/)[0]||''}
+  QC={sid,ch:ch,theme:'paper'};
+  openModal();
+  $('#modalbox').innerHTML=`<h2>${icon('quote')}Quote card<button class="ibtn close" onclick="closeModal()">${icon('x')}</button></h2>
+  <div style="display:flex;gap:18px;flex-wrap:wrap">
+    <canvas id="qc-canvas" width="1080" height="1350"></canvas>
+    <div style="flex:1;min-width:230px;display:flex;flex-direction:column;gap:12px">
+      <div class="field"><label>Quote</label><textarea id="qc-quote" rows="5" oninput="drawQuoteCard()">${esc((prefill||sel||s.blurb).slice(0,240))}</textarea></div>
+      <div class="field"><label>Theme</label><div class="qthemes" id="qthemes">
+        ${[['paper','Paper'],['ink','Ink'],['gold','Gold'],['cover','Cover']].map(([v,l])=>`<button class="pill ${QC.theme===v?'on':''}" data-t="${v}" onclick="QC.theme='${v}';drawQuoteCard()">${l}</button>`).join('')}
+      </div></div>
+      <p class="small muted">The Cover theme uses your uploaded art when you have it, and falls back to a generated cover for young stories.</p>
+      <button class="btn green" id="qc-dl">${icon('download')}Download PNG</button>
+    </div>
+  </div>`;
+  drawQuoteCard();
+  $('#qc-dl').onclick=()=>{$('#qc-canvas').toBlob(b=>dl(b,(s.title.replace(/[^\w-]+/g,'_')||'quote')+'-quote.png'));toast('Quote card downloaded','good','download')};
+}
+function qWrap(ctx,text,maxW,lh){
+  const out=[];let line='';
+  text.split(/\s+/).forEach(w=>{
+    const t=line?line+' '+w:w;
+    if(ctx.measureText(t).width>maxW&&line){out.push(line);line=w}else line=t;
+  });
+  if(line)out.push(line);return out.slice(0,10);
+}
+function drawQuoteCard(){
+  const cv=$('#qc-canvas');if(!cv)return;
+  const ctx=cv.getContext('2d'),W=cv.width,H=cv.height;
+  const s=getStory(QC.sid);if(!s)return;
+  const q=($('#qc-quote')?.value||'').trim()||'…';
+  const theme=QC.theme;
+  ctx.clearRect(0,0,W,H);
+  let bg='#F5EFE1',fg='#211B12',gold='#C9A86A';
+  if(theme==='ink'){bg='#14201A';fg='#F5EFE1'}
+  if(theme==='gold'){bg='#C9A86A';fg='#241B0D'}
+  ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
+  /* cover theme — FIX: user stories may have no s.cover yet, fall back to userCover() */
+  if(theme==='cover'){
+    const cov=s.cover||userCover(s.title,s.genre);
+    const drawOverlay=()=>{ctx.fillStyle='rgba(14,20,16,.62)';ctx.fillRect(0,0,W,H);finish()};
+    const finish=()=>{
+      ctx.fillStyle='#F5EFE1';ctx.strokeStyle=gold;
+      ctx.lineWidth=3;ctx.strokeRect(40,40,W-80,H-80);
+      drawQ(ctx,q,fg,140);mark(ctx,'#F5EFE1');
+    };
+    if(cov.image){const im=new Image();im.onload=()=>{
+        const sc=Math.max(W/im.width,H/im.height),w=im.width*sc,h=im.height*sc;
+        ctx.drawImage(im,(W-w)/2,(H-h)/2,w,h);drawOverlay()};
+      im.src=cov.image;return}
+    ctx.fillStyle=cov.bg;ctx.fillRect(0,0,W,H);
+    const im=new Image();
+    im.onload=()=>{ctx.globalAlpha=.35;ctx.drawImage(im,(W-720)/2,150,720,720);ctx.globalAlpha=1;drawOverlay()};
+    im.src='data:image/svg+xml;utf8,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 900"><rect width="600" height="900" fill="${cov.bg}"/><g transform="translate(0,40)">${(MOTIFS[cov.motif]||MOTIFS.compass)('#F5EFE1',.85)}</g></svg>`);
+    return;
+  }
+  if(theme==='paper'){ctx.strokeStyle=gold;ctx.lineWidth=2;ctx.strokeRect(52,52,W-104,H-104)}
+  drawQ(ctx,q,fg,theme==='ink'?190:170);
+  mark(ctx,fg);
+}
+function drawQ(ctx,q,fg,top){
+  ctx.fillStyle=fg;
+  ctx.font='italic 500 64px Fraunces, Georgia, serif';
+  const lines=qWrap(ctx,q,840,64);
+  let y=top;
+  lines.forEach(L=>{ctx.fillText(L,120,y);y+=88});
+}
+function mark(ctx,fg){
+  const s=getStory(QC.sid);
+  ctx.strokeStyle='#C9A86A';ctx.lineWidth=3;
+  ctx.beginPath();ctx.moveTo(120,1160);ctx.lineTo(300,1160);ctx.stroke();
+  ctx.fillStyle=fg;ctx.font='26px Instrument Sans, sans-serif';
+  ctx.fillText('— '+s.title,120,1215);
+  ctx.fillStyle='rgba(128,116,96,.9)';
+  ctx.font='22px Instrument Sans, sans-serif';
+  ctx.fillText(s.author+'  ·  fablefold',120,1258);
+}
+/* ================= sync & backup ================= */
+function openSync(){
+  openModal();
+  $('#modalbox').innerHTML=`<h2>${icon('cloud')}Sync & backup<button class="ibtn close" onclick="closeModal()">${icon('x')}</button></h2>
+  <div id="syncbody"></div>`;
+  renderSyncUI();
+}
+function renderSyncUI(){
+  const el=$('#syncbody');if(!el)return;
+  el.innerHTML=`
+  <p class="small muted" style="margin-bottom:1rem">Fablefold is local-first: your library, studio and reading life live in this browser and travel nowhere unless you send them.</p>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:1.2rem">
+    <button class="btn ghost" onclick="backupExport()">${icon('download')}Export backup (.json)</button>
+    <label class="btn ghost" style="cursor:pointer">${icon('upload')}Import backup<input type="file" id="bk-file" accept="application/json" hidden></label>
+  </div>
+  <h3 style="margin-bottom:.6rem;display:flex;align-items:center;gap:8px;font-size:1.02rem">${icon('cloud-upload')}Supabase (optional, real-time)</h3>
+  <p class="small muted" style="margin-bottom:.8rem">Point Fablefold at your own Supabase project (table <b>fablefold_sync</b>) and this device pushes snapshots and follows remote changes live. The SQL schema is documented in this file next to <b>Cloud.connect()</b>.</p>
+  ${Cloud.sb?`<div class="cmt" style="background:rgba(42,106,80,.12)"><div class="who">${icon('check-circle-2')}Connected — real-time sync armed<button class="btn warn sm" style="margin-left:auto" onclick="Cloud.disconnect()">Disconnect</button></div><div class="small muted">Project: ${esc(PREFS.sbUrl||'')}</div></div>`
+  :`<div class="fgrid">
+      <div class="field"><label>Project URL</label><input id="sb-url" placeholder="https://xyz.supabase.co" value="${esc(PREFS.sbUrl||'')}"></div>
+      <div class="field"><label>Anon key</label><input id="sb-key" placeholder="eyJhbGciOi…" value="${esc(PREFS.sbKey||'')}"></div>
+    </div>
+    <button class="btn green sm" id="sb-go" style="margin-top:12px">${icon('plug-zap')}Connect</button>`}`;
+  const go=$('#sb-go');if(go)go.onclick=()=>Cloud.connect($('#sb-url').value.trim(),$('#sb-key').value.trim());
+  const bf=$('#bk-file');if(bf)bf.onchange=e=>{
+    const f=e.target.files[0];if(!f)return;
+    const r=new FileReader();
+    r.onload=()=>{try{Cloud.restore(JSON.parse(r.result))}catch(err){toast('That doesn\'t look like a Fablefold backup','warn')}};
+    r.readAsText(f);
+  };
+  refreshIcons();
+}
+function backupExport(){dl(new Blob([JSON.stringify(Cloud.snapshot(),null,2)],{type:'application/json'}),'fablefold-backup-'+dayKey()+'.json');toast('Backup exported — keep it somewhere warm','good','download')}
+/* ================= global keyboard ================= */
+document.addEventListener('keydown',e=>{
+  /* FIX: the Zen check must run BEFORE the INPUT/TEXTAREA early return — Zen's
+     textarea holds focus, and this Esc is the documented exit. */
+  if(e.key==='Escape'&&document.body.classList.contains('zen')){Zen.exit();return}
+  if(e.key==='Escape'){
+    if($('#modalveil').classList.contains('open'))closeModal();
+    else{PCD.close();closeRPanels&&closeRPanels()}
+    return;
+  }
+  if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
+  if(e.key==='/'){const h=location.hash;if(h.startsWith('#/browse')){$('#bq')?.focus();e.preventDefault()}}
+  if(e.key==='t'&&location.hash.startsWith('#/read/')){$('#rlistbtn')?.click()}
+  if(e.key==='z'&&location.hash.startsWith('#/studio/')){const ta=$('#c-body');if(ta&&!document.body.classList.contains('zen'))Zen.enter(ta)}
+  if(e.key==='r'&&location.hash.startsWith('#/read/')){Ruler.toggle()}
+});
+/* modal veil backdrop close */
+document.addEventListener('click',e=>{if(e.target.id==='modalveil')closeModal()});
+/* ================= boot ================= */
+window.addEventListener('hashchange',route);
+(function boot(){
+  renderTright();
+  if(PREFS.font==='dys')loadOpenDys();
+  try{speechSynthesis.getVoices()}catch(e){}
+  route();
+  /* ★ PWA: to register the offline service worker described in the head comment,
+     save that snippet as sw.js beside this file and uncomment:
+     if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js'); */
+})();
+</script>
+</body>
+</html>
