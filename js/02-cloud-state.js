@@ -1,4 +1,3 @@
-
 /* ================= Cloud adapter (local-first, ff_ prefix) ================= */
 /*
   Optional Supabase sync — honest boundary:

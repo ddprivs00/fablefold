@@ -1,4 +1,3 @@
-
 /* ================= procedural SVG covers ================= */
 const MOTIFS={
   compass:(c,o)=>`<circle cx="300" cy="430" r="150" fill="none" stroke="${c}" stroke-width="3" opacity="${o}"/>
@@ -16,7 +15,7 @@ const MOTIFS={
   calendar:(c,o)=>`<rect x="205" y="330" width="190" height="210" rx="18" fill="none" stroke="${c}" stroke-width="3" opacity="${o}"/>
     <line x1="205" y1="385" x2="395" y2="385" stroke="${c}" stroke-width="2.5" opacity="${o}"/>
     <circle cx="245" cy="305" r="7" fill="${c}" opacity="${o}"/><circle cx="355" cy="305" r="7" fill="${c}" opacity="${o}"/>
-    ${[0,1,2].map(r=>[0,1,2,3].map(col=>`<circle cx="${238+col*40}" cy="${418+r*40}" r="6" fill="${c}" opacity="${(r===1&&col===2)?.95:o*.55}"/>`).join('')).join('')}`, 
+    ${[0,1,2].map(r=>[0,1,2,3].map(col=>`<circle cx="${238+col*40}" cy="${418+r*40}" r="6" fill="${c}" opacity="${(r===1&&col===2)?.95:o*.55}"/>`).join('')).join('')}`,
   fadedots:(c,o)=>[0,1,2,3,4,5].map(r=>[0,1,2,3,4,5].map(col=>`<circle cx="${170+col*62}" cy="${330+r*48}" r="${7-r*.4}" fill="${c}" opacity="${o*(1-(r*0.62+col*0.5)/6)}"/>`).join('')).join(''),
   moonbone:(c,o)=>`<path d="M352 318 A118 118 0 1 0 352 542 A95 95 0 1 1 352 318 Z" fill="${c}" opacity="${o*.85}"/>
     <line x1="330" y1="430" x2="410" y2="430" stroke="${c}" stroke-width="4" opacity="${o*.6}"/>
